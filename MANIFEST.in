@@ -1,0 +1,12 @@
+# Ship the normative contract artifacts (SPEC + machine-readable schemas) in the sdist so the
+# windowed-dataset format specification travels with the package.
+recursive-include contract *.md *.json
+include contract/CONTRACT_VERSION
+include setup.py
+include SECURITY.md CODE_OF_CONDUCT.md CHANGELOG.md CITATION.cff CONTRIBUTING.md CONTRIBUTORS.md
+recursive-include docs *.md
+include docs/images/decision-window.png
+include docs/images/gridwaveforms-*.svg
+recursive-include tools *.py
+recursive-include src/psp_helper/conf *.yaml
+recursive-include tests *.py

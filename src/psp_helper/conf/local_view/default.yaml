@@ -1,0 +1,14 @@
+# The relay writer groups structured channels by cubicle. Older inputs can use
+# the PROTECT-90 or EvEMTBench names to identify the relay, phase and SI unit.
+enabled: true             # false: create_local_windows writes nothing
+output_dir: null          # Public command defaults to a new sibling export; legacy command defaults to in-place.
+expected_num_relays: 8    # PROTECT-90 default. Set to null to accept any number of complete relays.
+chunk_size: 4096          # number of global windows converted per memmap write
+# Per-relay channel order after gathering the recorded source columns.
+channel_order:
+  - vol_L1
+  - vol_L2
+  - vol_L3
+  - cur_L1
+  - cur_L2
+  - cur_L3

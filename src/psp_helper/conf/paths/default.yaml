@@ -1,0 +1,12 @@
+# config/paths/default.yaml
+#
+# Storage roots for all three EvEMTBench dataset types.
+# Override at runtime with: paths.benchmark_root=/your/path
+# Note: "adapt_grid" is the current name for the split formerly called "fine_tune".
+benchmark_root:  data/benchmark
+adapt_grid_root: data/adapt_grid
+train_root:      data/train
+# multi_grid: a tarball holds many distinct grid topologies (graphs). The double-ended line
+# view (12 channels) is portable across them, so the per-window graph identity lives in the
+# labels (graph_id) rather than in the fixed channel layout. Override at runtime as needed.
+multi_grid_root: data/multi_grid

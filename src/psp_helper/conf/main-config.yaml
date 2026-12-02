@@ -1,0 +1,11 @@
+defaults:
+  - _self_
+  - cluster: default
+  - paths: default
+  - dataset: hv_testgrid_110kv # e.g. hv_double_line_110kv | ehv_ieee39_transmission_345kv | mv_cigre_distribution_20kv
+  - training: default
+  - model: default
+  - window_extraction: default
+  - data_sparsity: default
+
+batch_size: 500

@@ -1,0 +1,110 @@
+# config/dataset/hv_testgrid_110kv.yaml
+
+topology: "hv_testgrid_110kv"
+raw_foldername: "TestGrid110kV"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths
+# All paths below are Hydra interpolations of ${paths.benchmark_root}.
+# Override at runtime: python script.py paths.benchmark_root=/your/path
+# ------------------------------------------------------------------
+dataset_directory: ${paths.benchmark_root}
+raw_directory: ${paths.benchmark_root}/raw
+preprocessed_directory: ${paths.benchmark_root}/preprocessed
+windows_directory: ${paths.benchmark_root}/windows
+tmp_data_directory: ${paths.benchmark_root}/tmp
+
+# Backward-compatible fields used by existing scripts.
+data_directory: "data"
+windows_local_dir: "windows/TestGrid110kV"
+
+# ------------------------------------------------------------------
+# Raw dataset internal folder/file names
+# ------------------------------------------------------------------
+data_samples_foldername: "data"
+labels_foldername: "labels"
+graphs_foldername: "graphs"
+labels_filename: "settings_clean.csv"
+graph_filename: "graph_benchmark.pickle"
+index_col: ""
+
+# ------------------------------------------------------------------
+# Time / sampling metadata
+# ------------------------------------------------------------------
+sampling_frequency: 9_600  # Hz
+frequency: 50              # nominal system frequency (Hz)
+duration: 0.5              # seconds per simulation
+expected_start_time: 1.0   # seconds before event inception
+
+# Lower than other datasets (4801) because TestGrid simulations are shorter.
+# Verify against actual simulation duration before changing.
+samples: 2435
+
+# Time column in the two-row PowerFactory/PODES CSV header.
+time_top_label: "EvemtResult"
+expected_name: "b:tnow in s"
+event_start_column: "events/event_start"
+
+# One non-measurement column, followed by measurement columns in groups of 6:
+# Isec A/B/C and Usec A/B/C.
+additional: 1
+multiple_of: 6
+
+# ------------------------------------------------------------------
+# CSV header parsing rules
+# ------------------------------------------------------------------
+# Example top labels:
+#   PodesResult
+#   Cub_4\pex_MainBus1_MainLn1-2
+#   Feld_1\pex_MainBus2_Trf2-3
+#   Cubicle(12)\pex_MainBus5_Ld5
+#
+# Captures:
+#   cubtype  -> Cub, Feld
+#   cub      -> 4, 1, ...
+#   cubicle  -> 12 (for Cubicle(...) form)
+#   mainbus  -> MainBus1, MainBus2, ...
+#   element  -> MainLn1-2, Trf2-3, Ld5, ...
+feeder_regex: "^(?:PodesResult|EvemtResult|(?:(?P<cubtype>Cub|Feld)_(?P<cub>[^\\\\]+)|Cubicle\\((?P<cubicle>\\d+)\\))\\\\pex_(?P<mainbus>MainBus\\d+)_(?P<element>.+))$"
+
+# Example sub labels:
+#   b:tnow in s
+#   c:Isec:A in A
+#   c:Usec:C in V
+sub_regex: "^(?:b:tnow in s|c:(?:(?P<quantity>Isec|Usec):(?P<phase>[ABC]) in (?P<unit>A|V)))$"
+
+# These are canonical feature types emitted by preprocessing_evemtbench.py
+feeder_types:
+  - Line
+  - Transformer
+  - Load
+  - Generator
+  - CapBank
+  - ExtGrid
+  - Wind
+  - IBR
+  - Other
+
+# ------------------------------------------------------------------
+# CSV format
+# ------------------------------------------------------------------
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".csv"
+
+# ------------------------------------------------------------------
+# Quantity / phase / unit mappings
+# ------------------------------------------------------------------
+units_allowed:
+  - V
+  - A
+
+quantity_map:
+  Usec: "Usec"
+  Isec: "Isec"
+
+phase_map:
+  A: "L1"
+  B: "L2"
+  C: "L3"

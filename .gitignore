@@ -1,0 +1,69 @@
+# --------------------------
+# Python bytecode / cache
+# --------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --------------------------
+# Virtual environments
+# --------------------------
+.venv/
+.env/
+venv/
+env/
+
+# --------------------------
+# Build artifacts
+# --------------------------
+build/
+dist/
+*.egg-info/
+
+# --------------------------
+# Coverage & test caches
+# --------------------------
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.hypothesis/
+
+# --------------------------
+# Logs
+# --------------------------
+*.log
+
+# --------------------------
+# IDE / Editor
+# --------------------------
+.vscode/
+.idea/
+.DS_Store
+
+# --------------------------
+# Hydra / ML pipeline outputs
+# --------------------------
+multirun/
+outputs/
+reports/
+
+# --------------------------
+# HPC / runtime artifacts
+# --------------------------
+hpc/hpc_logs/
+
+# --------------------------
+# Temporary data
+# --------------------------
+data/windows_tmp/
+
+# --------------------------
+# Notebooks (optional)
+# --------------------------
+notebooks/
+
+# --------------------------
+# Internal-only docs (not for public repos — names hostnames/accounts)
+# --------------------------
+docs/lme-cluster-guide.md

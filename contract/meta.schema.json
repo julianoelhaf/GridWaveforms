@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uuid:4d48b9c4-f8e2-46b0-b6f3-23eb4c1d38e3",
+  "title": "GridWaveforms windowed-dataset meta.json (Core, CONTRACT_VERSION 1.1)",
+  "description": "Schema for the '<X>.raw.meta.json' sidecar written by save_feature_metadata. Reserved-keys policy: unknown top-level keys are permitted. The 'channels' descriptor (new in Core 1.0) is the PRIMARY, load-bearing channel interface: consumers select channels (observability views, sparse masking, relay ablation) from it, NOT by positional index or by re-parsing feature_names. Channel ORDER is therefore recorded here, never assumed.",
+  "type": "object",
+  "required": ["shape", "dtype", "feature_names", "channels"],
+  "properties": {
+    "shape": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 1 },
+        { "type": "integer", "minimum": 1 }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "dtype": { "type": "string", "enum": ["float32"] },
+    "feature_names": {
+      "description": "Length must equal shape[2] (f). Human-readable; the structured 'channels' descriptor is authoritative for machine consumption.",
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "channels": {
+      "description": "Per-channel structured descriptor, index-aligned with feature_names / the f axis. Enables relay/bus/line/phase/quantity selection without positional or name-parsing assumptions.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["index", "cubicle", "quantity", "phase"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "cubicle": {
+            "description": "Stable cubicle/relay key; the 6 channels of one cubicle share it and are contiguous.",
+            "type": "string"
+          },
+          "bus": { "type": ["string", "integer", "null"] },
+          "element_type": {
+            "type": ["string", "null"],
+            "enum": ["Line", "Transformer", "Load", "ExtGrid", "Ibr", "Wind", "CapBank", "Generator", "Other", null]
+          },
+          "element_id": { "type": ["string", "null"] },
+          "quantity": {
+            "description": "Physical quantity: current or voltage. Naming tokens vary by profile (cur/vol, Isec/Usec); this normalized field does not.",
+            "type": "string",
+            "enum": ["I", "V", "I0", "V0"]
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["L1", "L2", "L3", "L0"]
+          },
+          "unit": {
+            "type": ["string", "null"],
+            "enum": ["A", "V", null]
+          }
+        }
+      }
+    },
+    "feature_groups": {
+      "description": "Named index groups. At minimum SHOULD include 'currents' and 'voltages'; MAY include per-cubicle/per-bus/per-line groups. Consumers (e.g. the DL benchmark) select feature subsets from here.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "timing": {
+      "description": "Optional record of requested durations and their integer-sample realization.",
+      "type": "object",
+      "required": ["window_request", "window_unit", "step_request", "step_unit",
+        "sampling_frequency_hz", "nominal_frequency_hz", "window_samples", "step_samples",
+        "window_seconds", "step_seconds", "alignment", "offset_samples"],
+      "properties": {
+        "window_request": { "type": "number", "exclusiveMinimum": 0 },
+        "step_request": { "type": "number", "exclusiveMinimum": 0 },
+        "window_unit": { "enum": ["seconds", "cycles"] },
+        "step_unit": { "enum": ["seconds", "cycles"] },
+        "sampling_frequency_hz": { "type": "number", "exclusiveMinimum": 0 },
+        "nominal_frequency_hz": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "window_samples": { "type": "integer", "minimum": 1 },
+        "step_samples": { "type": "integer", "minimum": 1 },
+        "window_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "step_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "alignment": { "enum": ["legacy", "interval_start"] },
+        "offset_samples": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "extra": { "type": "object" }
+  }
+}

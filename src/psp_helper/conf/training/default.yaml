@@ -1,0 +1,41 @@
+target_label: y_fault_present
+
+n_splits: 5
+split_seed: 42
+stratify: true
+
+test_size: 0.2
+val_size: 0.2
+
+seeds: [42]
+
+epochs: 50
+batch_size: 128
+learning_rate: 0.001
+binary_threshold: 0.5
+weight_decay: 0.0
+
+feature_groups_include: []
+materialize_feature_filters: false
+
+# 0 would make every memmap page fault block the training process; null lets
+# make_dataloader() derive the count from the SLURM CPU allocation.
+num_workers: null
+prefetch_factor: 4
+# Which on-disk format load_windowed_dataset reads: materialized (default) reads
+# X_*.raw; episode_store reads an E_* store; auto prefers a store when present.
+# Default is materialized so that building a store does not silently change what
+# existing callers receive.
+window_source: materialized
+
+# null -> enabled whenever CUDA is available (pageable copies cannot overlap
+# with compute).
+pin_memory: null
+
+random_state: 42
+
+
+task_type: classification
+fault_target: classification_target
+model_name: random_forest_classifier
+max_iter: 300

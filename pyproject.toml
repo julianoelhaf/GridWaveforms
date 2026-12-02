@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridwaveforms"
+version = "0.3.0rc5"
+description = "Turn voltage and current recordings into decision windows for reproducible power-system fault and event analysis."
+readme = "README.md"
+authors = [{ name = "Julian Oelhaf", email = "julian.oelhaf@fau.de" }]
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.10"
+
+dependencies = [
+    "filelock>=3.12",
+    "hydra-core",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "tqdm",
+    "natsort",
+    "pyarrow",
+]
+
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: BSD License",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+# 'contract' pulls the (light, pure-python) dep needed to run conformance validation
+# (psp_helper.contract_check / the check_windows conformance invariant).
+contract = ["jsonschema>=4.18"]
+# 'ml' pulls torch, needed only by psp_helper.data (WindowedMemmapDataset,
+# make_dataloader). The windowing/preprocessing pipeline does not import torch,
+# so it stays out of the base dependencies -- but note that psp_helper.data has
+# ALWAYS required it, while nothing declared it until now.
+ml = ["torch"]
+# Offline wheel tests run with the build backend installed in the test environment.
+dev = ["setuptools>=61.0", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+# Exclude data-integrity tests by default so they never run on push/MR/CI;
+# run them explicitly on the cluster with `pytest -m data_integrity`.
+addopts = "-ra -m 'not data_integrity'"
+testpaths = ["tests"]
+markers = [
+    "integration: tests that verify interactions across multiple components and filesystem state",
+    "data_integrity: checks against REAL windowed data on the cluster; excluded from CI/MR, run with `pytest -m data_integrity`",
+]
+
+[tool.coverage.run]
+# Measure the whole source tree, including files no test imports. cli/ and data/
+# have no __init__.py, so without `include_namespace_packages` (below) coverage
+# silently left them out of the TOTAL. `pytest --cov` uses this source;
+# CI's `--cov=psp_helper` overrides it but keeps the omit/namespace settings.
+source = ["src/gridwaveforms", "src/psp_helper"]
+omit = [
+    # I/O throughput benchmarks (wall-clock timing of disk reads / copies on the
+    # cluster). Their output is a timing table, not a result a unit test can
+    # assert on, so they are deliberately left out of the measurement rather
+    # than covered by line-touching tests.
+    "src/psp_helper/cli/bench_direct.py",
+    "src/psp_helper/cli/bench_loader.py",
+    "src/psp_helper/cli/bench_window_copy.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# Coverage only looks for never-imported files inside directories that have an
+# __init__.py unless namespace packages are included explicitly (cli/, data/).
+include_namespace_packages = true
+
+[tool.setuptools.package-data]
+"psp_helper.conf" = ["*.yaml", "*/*.yaml"]

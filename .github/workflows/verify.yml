@@ -1,0 +1,133 @@
+name: Verify
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[dev,ml]"
+      - run: python tools/check_credits.py --event "$GITHUB_EVENT_PATH"
+      - run: python -m pytest -q
+  downstream-reader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[contract]" "git+https://github.com/EvEMTBench/evemtbench-benchmark.git@8ab5cf16ba3ca5f5821a0d16d9b85d31ba7dd2ec"
+      - run: python tools/check_synthetic_doubleline.py
+
+  distribution:
+    outputs:
+      receipt: ${{ steps.checksums.outputs.receipt }}
+      bundle: ${{ steps.checksums.outputs.bundle }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build
+      - run: python -m build --outdir "$RUNNER_TEMP/distributions"
+      - id: checksums
+        run: |
+          digest=$(bash tools/distribution_checksums.sh record "$RUNNER_TEMP/distributions" "$SOURCE_SHA")
+          echo "receipt=$digest" >> "$GITHUB_OUTPUT"
+          echo "bundle=distributions-$SOURCE_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          printf 'Source `%s`, SHA256SUMS `%s`\n' "$SOURCE_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.checksums.outputs.bundle }}
+          path: ${{ runner.temp }}/distributions/
+          if-no-files-found: error
+      - name: Link the exact build artifact
+        env:
+          BUNDLE_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: printf '[Download the build bundle](%s)\n' "$BUNDLE_URL" >> "$GITHUB_STEP_SUMMARY"
+  installed:
+    needs: [source, downstream-reader, distribution]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.10"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.15"}
+          - {os: macos-latest, python: "3.12"}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.distribution.outputs.bundle }}
+          path: ${{ runner.temp }}/distributions/
+      - name: Verify downloaded archives against the build receipt
+        env:
+          RECEIPT: ${{ needs.distribution.outputs.receipt }}
+        run: bash tools/distribution_checksums.sh verify "$RUNNER_TEMP/distributions" "$SOURCE_SHA" "$RECEIPT"
+      - name: Install and exercise the wheel and source archive outside the checkout
+        shell: bash
+        run: |
+          for artifact in "$RUNNER_TEMP"/distributions/*.whl "$RUNNER_TEMP"/distributions/*.tar.gz; do
+            work=$(mktemp -d)
+            python -m venv "$work/env"
+            "$work/env/bin/pip" install "$artifact[contract]"
+            "$work/env/bin/pip" check
+            (
+              cd "$work"
+              unset PYTHONPATH
+              env/bin/python -m gridwaveforms.example demo
+              env/bin/python -m gridwaveforms.timing_example timing-study
+              env/bin/python -m gridwaveforms.create_local_windows dataset=protect90 +local_view=default \
+                "paths.benchmark_root=$work/demo" window_extraction.window_length=0.010 \
+                window_extraction.step_length_seconds=0.005 local_view.expected_num_relays=2
+              env/bin/python - <<'PY'
+          from gridwaveforms import open_windows
+          windows = open_windows("demo/windows/PROTECT-90")
+          relay = windows.relay(windows.cubicles[0], order="current-first")
+          assert relay.x[0].shape == (64, 6)
+          assert [channel["unit"] for channel in relay.channels] == ["A"] * 3 + ["V"] * 3
+          assert len(windows.labels) == len(windows.x)
+          PY
+              env/bin/python -m psp_helper.create_local_windows --cfg job dataset=protect90 +local_view=default
+              env/bin/python -m psp_helper.create_windows --cfg job dataset=protect90
+            )
+          done
+      - name: Run shipped tests from the verified source archive
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: |
+          work=$(mktemp -d)
+          tar -xzf "$RUNNER_TEMP"/distributions/*.tar.gz -C "$work"
+          cd "$work"/gridwaveforms-*/
+          python -m pip install ".[dev,ml]"
+          PYTHONPATH="$PWD/src" python -m pytest -q

@@ -1,0 +1,99 @@
+# config/dataset/ehv_ieee39_transmission_345kv.yaml
+
+topology: "ehv_ieee39_transmission_345kv"
+raw_foldername: "IEEE39BusSystem"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths
+# All paths below are Hydra interpolations of ${paths.benchmark_root}.
+# Override at runtime: python script.py paths.benchmark_root=/your/path
+# The Python preprocessing and loading code uses these fields directly,
+# so they must stay explicit in the config rather than being inferred
+# in the bash scripts.
+# ------------------------------------------------------------------
+dataset_directory: ${paths.benchmark_root}
+raw_directory: ${paths.benchmark_root}/raw
+preprocessed_directory: ${paths.benchmark_root}/preprocessed
+windows_directory: ${paths.benchmark_root}/windows
+tmp_data_directory: ${paths.benchmark_root}/tmp
+
+# Backward-compatible fields used by existing scripts.
+data_directory: ${paths.benchmark_root}/raw/IEEE39BusSystem/data
+windows_local_dir: "windows/IEEE39BusSystem"
+
+# ------------------------------------------------------------------
+# Raw dataset internal folder/file names
+# ------------------------------------------------------------------
+data_samples_foldername: "data"
+labels_foldername: "labels"
+graphs_foldername: "graphs"
+labels_filename: "settings_clean.csv"
+graph_filename: "graph_benchmark.pickle"
+index_col: "general/sim_idx"
+
+# ------------------------------------------------------------------
+# Time / sampling metadata
+# ------------------------------------------------------------------
+sampling_frequency: 9_600  # Hz
+frequency: 60              # nominal system frequency (Hz)
+duration: 0.5              # seconds per simulation
+expected_start_time: 1.0   # seconds before event inception
+samples: 4801              # expected number of time-steps per simulation
+
+# One non-measurement column, followed by measurement columns in groups of 6:
+# Isec A/B/C and Usec A/B/C.
+multiple_of: 6
+additional: 1
+
+# Time column in the two-row PowerFactory/PODES CSV header.
+time_top_label: "EvemtResult"
+expected_name: "b:tnow in s"
+event_start_column: "events/event_start"
+
+# ------------------------------------------------------------------
+# CSV header parsing rules
+# ------------------------------------------------------------------
+# Example top labels:
+#   PodesResult
+#   Cub_4\pex_MainBus10_MainLn10-11
+#   Cub_1\pex_MainBus10_Trf10-32
+#
+# Captures:
+#   cubicle -> Cub_4, Cub_1, ...
+#   mainbus -> MainBus10, Bus20, ...
+#   element -> MainLn10-11, Trf10-32, Ld29, G1, CapBank24, ...
+feeder_regex: "^(?:PodesResult|EvemtResult|(?P<cubicle>[^\\\\]+)\\\\pex_(?P<mainbus>MainBus\\d+|Bus\\d+(?:IBR)?|[^_]+)_(?P<element>.+))$"
+
+# Example sub labels:
+#   b:tnow in s
+#   c:Isec:A in A
+#   c:Usec:C in V
+sub_regex: "^(?:b:tnow in s|c:(?P<quantity>Isec|Usec):(?P<phase>[ABC]) in (?P<unit>A|V))$"
+
+feeder_types:
+  - Line
+  - Transformer
+  - Load
+  - Generator
+  - CapBank
+  - Other
+
+# ------------------------------------------------------------------
+# CSV format
+# ------------------------------------------------------------------
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".csv"
+
+# ------------------------------------------------------------------
+# Quantity / phase / unit mappings
+# ------------------------------------------------------------------
+units_allowed: ["V", "A"]
+quantity_map:
+  Usec: "Usec"
+  Isec: "Isec"
+phase_map:
+  A: "L1"
+  B: "L2"
+  C: "L3"

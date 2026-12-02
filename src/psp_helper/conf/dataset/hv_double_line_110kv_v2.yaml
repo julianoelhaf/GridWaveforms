@@ -1,0 +1,98 @@
+# config/dataset/hv_double_line_110kv_v2.yaml — EvEMTBench v2.0 release (labels/labels.csv; Kordowich et al. revised descriptor, Nov 2026)
+topology: "hv_double_line_110kv"
+raw_foldername: "DoubleLine"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths
+# ------------------------------------------------------------------
+dataset_directory: ${paths.benchmark_root}
+raw_directory: ${paths.benchmark_root}/raw
+preprocessed_directory: ${paths.benchmark_root}/preprocessed
+windows_directory: ${paths.benchmark_root}/windows
+tmp_data_directory: ${paths.benchmark_root}/tmp
+
+# Backward-compatible fields used by existing scripts.
+data_directory: ${paths.benchmark_root}/raw/DoubleLine/data
+windows_local_dir: "windows/DoubleLine"
+
+# ------------------------------------------------------------------
+# Raw dataset internal folder/file names
+# ------------------------------------------------------------------
+data_samples_foldername: "data"
+labels_foldername: "labels"
+graphs_foldername: "graphs"
+labels_filename: "labels.csv"
+graph_filename: "graph_grid0.pickle"  # adapt_grid; the benchmark release ships graph_benchmark.pickle
+index_col: "general/sim_idx"  # v2 labels.csv starts with general/result_file_path
+
+# ------------------------------------------------------------------
+# Time / sampling metadata
+# ------------------------------------------------------------------
+sampling_frequency: 9_600  # Hz
+frequency: 50
+duration: 0.5
+expected_start_time: 1.0
+samples: 4801
+
+# One non-measurement column, followed by measurement columns in groups of 6:
+# Isec A/B/C and Usec A/B/C.
+multiple_of: 6
+additional: 1
+
+# Time column in the two-row PowerFactory/PODES CSV header.
+time_top_label: "EvemtResult"
+expected_name: "b:tnow in s"
+event_start_column: "events/event_start"
+
+# ------------------------------------------------------------------
+# CSV header parsing rules
+# ------------------------------------------------------------------
+# Example top labels:
+#   PodesResult
+#   Cub_2\pex_MainBus1_MainLn1-2A
+#   Cub_3\pex_MainBus1_MainLn1-2B
+#   Cub_1\pex_MainBus1_Trf1-ExtGrid1
+#   Cub_4\pex_MainBus2_Ld2
+#
+# Captures:
+#   cubicle -> Cub_2, Cub_3, ...
+#   mainbus -> MainBus1, MainBus2, MainBus3
+#   element -> MainLn1-2A, MainLn1-2B, Trf1-ExtGrid1, Ld2, ...
+#
+# Important:
+#   The preprocessing parser should normalize/remove the PowerFactory
+#   prefix before creating feature metadata:
+#       Cub_2\pex_MainBus1_MainLn1-2A -> MainBus1_MainLn1-2A
+feeder_regex: "^(?:PodesResult|EvemtResult|(?P<cubicle>[^\\\\]+)\\\\pex_(?P<mainbus>MainBus\\d+|Bus\\d+(?:IBR)?|[^_]+)_(?P<element>.+))$"
+
+# Example sub labels:
+#   b:tnow in s
+#   c:Isec:A in A
+#   c:Usec:C in V
+sub_regex: "^(?:b:tnow in s|c:(?P<quantity>Isec|Usec):(?P<phase>[ABC]) in (?P<unit>A|V))$"
+
+feeder_types:
+  - Line
+  - Transformer
+  - Load
+  - Other
+
+# ------------------------------------------------------------------
+# CSV format
+# ------------------------------------------------------------------
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".csv"
+
+# ------------------------------------------------------------------
+# Quantity / phase / unit mappings
+# ------------------------------------------------------------------
+units_allowed: ["V", "A"]
+quantity_map:
+  Usec: "Usec"
+  Isec: "Isec"
+phase_map:
+  A: "L1"
+  B: "L2"
+  C: "L3"

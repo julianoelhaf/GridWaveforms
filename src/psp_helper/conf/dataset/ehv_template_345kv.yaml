@@ -1,0 +1,92 @@
+# config/dataset/ehv_template_345kv.yaml
+#
+# multi_grid family, grid tarball: Template345kV.
+#
+# Same "Template" simulation family as mv_template_20kv (one tarball = many distinct topologies
+# / "graphs"), at the 345 kV (EHV) level. Produces the double-ended LINE view only (12 channels/
+# line: 3 currents + 3 voltages per end, current-first); per-window grid identity carried as
+# `graph_id`.
+#
+# ASSUMPTION (2026-07-13): the PowerFactory EMT export grammar is identical to Template20kV
+# (underscore-delimited MainLn_{from}_{to}_{circuit}; c:Isec/Usec:{A,B,C}). If the 345 kV export
+# differs, preprocessing / the contract check will fail loudly — adjust feeder_regex/line_regex/
+# sub_regex here against a real result CSV. Timing fields below are defaults; phaseB auto-detects
+# sampling_frequency/duration/expected_start_time from the raw time column at runtime.
+
+topology: "ehv_template_345kv"
+raw_foldername: "Template345kV"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths (Hydra interpolations of ${paths.multi_grid_root}).
+# ------------------------------------------------------------------
+dataset_directory: ${paths.multi_grid_root}
+raw_directory: ${paths.multi_grid_root}/raw
+preprocessed_directory: ${paths.multi_grid_root}/preprocessed
+windows_directory: ${paths.multi_grid_root}/windows
+tmp_data_directory: ${paths.multi_grid_root}/tmp
+
+# Backward-compatible fields used by existing scripts.
+data_directory: ${paths.multi_grid_root}/raw/Template345kV/data
+windows_local_dir: "windows/Template345kV"
+
+# ------------------------------------------------------------------
+# Raw dataset internal folder/file names (inside the extracted tarball)
+# ------------------------------------------------------------------
+data_samples_foldername: "data"
+labels_foldername: "labels"
+graphs_foldername: "graphs"
+labels_filename: "settings_clean.csv"
+graph_filename: "graph_grid0.pickle"
+index_col: ""
+
+# ------------------------------------------------------------------
+# Time / sampling metadata (auto-detected/overridden at runtime; these are fallbacks)
+# ------------------------------------------------------------------
+sampling_frequency: 9_600  # Hz
+frequency: 50              # nominal system frequency (Hz)
+duration: 0.5              # seconds per simulation
+expected_start_time: 1.0   # simulation start time (s); event inception is later
+samples: 4801              # expected number of time-steps per simulation
+
+# One non-measurement column (time), then measurement columns in groups of 6.
+multiple_of: 6
+additional: 1
+
+# Time column in the two-row PowerFactory CSV header.
+time_top_label: "EvemtResult"
+expected_name: "b:tnow in s"
+event_start_column: "events/event_start"
+
+# ------------------------------------------------------------------
+# CSV header parsing rules (identical to Template20kV — same export template)
+# ------------------------------------------------------------------
+feeder_regex: "^(?:PodesResult|EvemtResult|(?P<cubicle>[^\\\\]+)\\\\pex_(?P<mainbus>MainBus\\d+|Bus\\d+(?:IBR)?|[^_]+)_(?P<element>.+))$"
+line_regex: "^MainLn_(?P<from_bus>\\d+)_(?P<to_bus>\\d+)_(?P<circuit>\\d+)$"
+sub_regex: "^(?:b:tnow in s|c:(?P<quantity>Isec|Usec):(?P<phase>[ABC]) in (?P<unit>A|V))$"
+
+feeder_types:
+  - Line
+  - Load
+  - Transformer
+  - IBR
+  - Other
+
+# ------------------------------------------------------------------
+# CSV format
+# ------------------------------------------------------------------
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".csv"
+
+# ------------------------------------------------------------------
+# Quantity / phase / unit mappings
+# ------------------------------------------------------------------
+units_allowed: ["V", "A"]
+quantity_map:
+  Usec: "Usec"
+  Isec: "Isec"
+phase_map:
+  A: "L1"
+  B: "L2"
+  C: "L3"

@@ -1,0 +1,61 @@
+# config/dataset/protect90.yaml
+#
+# PROTECT-90 public release (Zenodo 10.5281/zenodo.18418330) of the 90 kV
+# double-line fault dataset. The release ships data ALREADY in this toolkit's
+# preprocessed format: per-episode pandas pickles
+#   preprocessed_data/{sample_id}_sample_hv_double_line_90kv.pkl
+# each a (6400, 49) DataFrame (time_s + 48 voltage/current channels), plus a
+# comma-separated, UTF-8 metadata CSV indexed by `sample_id`.
+#
+# => Only the WINDOWING stage runs on it (no raw->preprocessed step needed).
+#
+# topology is intentionally kept as "hv_double_line_90kv" so the windowing
+# labeling logic uses the dedicated 90 kV branches (numeric sc_type/phase_select
+# in _event_type_from_str / _phases_from_select and the
+# LABEL_COLS_BY_TOPOLOGY["hv_double_line_90kv"] mapping). This config is separate
+# from config/dataset/hv_double_line_90kv.yaml (the legacy raw-.txt config) so
+# existing workflows are untouched.
+topology: "hv_double_line_90kv"
+raw_foldername: "PROTECT-90"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths (override paths.benchmark_root at runtime).
+# tmp_data_directory is overridden to node-local scratch by the HPC script and
+# is where the staged preprocessed_data/ + labels CSV live during a job.
+# ------------------------------------------------------------------
+dataset_directory: ${paths.benchmark_root}
+raw_directory: ${paths.benchmark_root}/raw
+preprocessed_directory: ${paths.benchmark_root}/preprocessed
+windows_directory: ${paths.benchmark_root}/windows
+tmp_data_directory: ${paths.benchmark_root}/tmp
+windows_local_dir: "windows/PROTECT-90"
+
+# ------------------------------------------------------------------
+# Metadata / label CSV, as published on Zenodo: comma-separated, UTF-8, sample_id.
+# The locally generated replica on NHR (hv_double_line_90kv_preprocessed.tar) uses
+# semicolons and rep_id instead; hpc/create_windows_protect90_nhr.sh overrides both.
+# ------------------------------------------------------------------
+labels_filename: "hv_double_line_90kv_labels.csv"
+index_col: "sample_id"
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".pkl"
+
+# ------------------------------------------------------------------
+# Time / sampling metadata (per PROTECT-90 paper / README)
+# ------------------------------------------------------------------
+sampling_frequency: 6_400   # Hz (128 samples per 50 Hz cycle)
+frequency: 50
+duration: 1.0               # seconds (6400 samples)
+expected_start_time: 0.0    # time_s runs ~0..1 s in the released pickles
+samples: 6400
+
+# 48 measurement channels = 8 relays x 6, plus 1 time column.
+multiple_of: 6
+additional: 1
+
+# Per-episode fault inception time column in the metadata CSV.
+event_start_column: "t_evnt_start"
+
+units_allowed: ["V", "A"]

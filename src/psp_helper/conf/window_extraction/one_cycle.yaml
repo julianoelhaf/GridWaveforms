@@ -1,0 +1,6 @@
+defaults:
+  - default
+  - _self_
+window_length: null
+window_cycles: 1.0
+alignment: interval_start

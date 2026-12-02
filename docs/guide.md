@@ -1,0 +1,63 @@
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="images/gridwaveforms-symbol-dark-24px.svg"><img src="images/gridwaveforms-symbol-light-24px.svg" width="24" height="24" alt=""></picture> Working with power-system waveforms</h1>
+
+## Inspect one sample
+
+Install the contract extra and run `python -m gridwaveforms.example first-episode` in an empty workspace. The example writes a two-terminal episode and uses the production window builder. Open `first-episode/windows/PROTECT-90/decision-window.png`. The marker at zero is fault inception. The decision at +5 ms uses the interval starting at −5 ms. Inspect the neighboring rows in the console to see how the same window length produces different targets.
+
+```python
+from gridwaveforms import open_windows
+
+windows = open_windows("first-episode/windows/PROTECT-90")
+relay = windows.relay(windows.cubicles[0], order="current-first")
+print([(c["quantity"], c["phase"], c["unit"]) for c in relay.channels])
+currents = relay.x[15][:, :3]  # 64 samples × three phase currents, in amperes
+print(windows.labels.iloc[15][["sample_id", "dt_start", "status"]])
+```
+
+The global array has axes (window, time sample, source channel). Open a specific global `X_*.raw` file when a directory contains several window geometries. Inspect `windows.cubicles` and select the exact measurement terminal for your study. Multiple cubicles can share one bus. The relay view gathers the requested rows when you index `relay.x`. Choose `order="voltage-first"` for the persisted writer's default order. Preserve the order alongside the model checkpoint so its inputs have the same physical meaning at inference.
+
+## Prepare a PROTECT-90 partition
+
+Use preprocessed episodes from a trusted dataset release. Keep one input pickle per episode in `preprocessed_data/` and its comma-separated `hv_double_line_90kv_labels.csv` beside that folder. Use a separate output workspace and an absolute input path.
+
+```sh
+python -m gridwaveforms.create_windows dataset=protect90 \
+  paths.benchmark_root=/absolute/workspace \
+  dataset.tmp_data_directory=/absolute/episode-folder \
+  window_extraction.window_length=0.010 window_extraction.step_length_seconds=0.005
+```
+
+Create the workspace directory before running. For the legacy semicolon replica, supply the two overrides `"dataset.seperator=';'"` and `dataset.index_col=rep_id`. The spelling `seperator` is part of the historical configuration interface. Keep dataset version, split, topology, measurement view, onset definition, duration and stride with each study. The [format specification](../contract/SPEC.md) defines the files. The [public dataset guide](https://github.com/julianoelhaf/protect90-dataset) documents acquisition and attribution.
+
+## Write one waveform per relay
+
+Run the two-terminal tutorial above first. Use the same workspace, window length and stride to select its global partition. The PROTECT-90 preset expects eight relays on a full recording. The tutorial contains two. For a partition with an unknown number of complete six-channel terminals, set `local_view.expected_num_relays=null` to infer the count.
+
+```sh
+python -m gridwaveforms.create_local_windows dataset=protect90 +local_view=default \
+  "paths.benchmark_root=$PWD/first-episode" \
+  window_extraction.window_length=0.010 window_extraction.step_length_seconds=0.005 \
+  local_view.expected_num_relays=2
+```
+
+The command prints the manifest path. By default each geometry gets its own directory under `first-episode/windows/PROTECT-90-relays/`. To choose the final directory yourself, add `local_view.output_dir=/absolute/new-directory`. Use a fresh destination outside the global partition. A completed conversion has a `local_view_manifest_*.json.done` marker beside its manifest. If an interrupted export leaves an empty destination, retry in a fresh directory. Read the manifest's `output_local_X_path` and `output_local_y_path` to find the raw waveform array and Parquet labels. With two terminals, each global window produces two local rows. The default channel order is three phase voltages in volts followed by three phase currents in amperes. The writer gathers the named phases even if the source columns are interleaved. Supply V/A measurements for all three phases at each selected relay.
+
+Keep relay exports in a separate directory when sharing a partition with EvEMTBench readers, which expect a single matching global array in the input directory.
+
+The local labels retain the source episode and add `original_global_index`, `local_index` and `relay_id`. If a source label has the same name as a derived relay column, its original value is preserved under a `source_` prefix and the local manifest records the mapping. The global index addresses the source window within this partition. Use the source episode or upstream split assignment when making folds. The existing `load_local_windowed_dataset` provides a lazy view over compatible global arrays. Use the writer when a study needs saved, explicitly ordered relay files.
+
+## Field waveform previews
+
+GridWaveforms reads local files and preserves their native units. It returns one capture with a timestamp index, physical channel names, source path and optional annotation provenance. Window indices refer to that record only. The RTE preview accepts study CSV exports. Supply physical channel names mapped to actual CSV columns and the native units. Without a time column it builds a relative clock from the supplied sampling frequency. SoCal reads one waveform Parquet with native `t` timestamps and `v` measurements. Select the correct unit and meter channel from your acquisition metadata.
+
+```python
+from pathlib import Path
+from gridwaveforms import read_rte_csv, read_socal_capture
+
+rte = read_rte_csv(Path("episode.csv"), channels={"I_A": "i1"}, units={"I_A": "counts"},
+                   sampling_frequency=6400)
+capture = read_socal_capture(Path("channel-capture.parquet"), channel="meter17-L1", unit="V")
+samples = capture.window(0, 25)
+```
+
+The SoCal preview rejects windows crossing a gap larger than 1.5 nominal sample intervals. It performs no cross-meter synchronization. A missing event annotation remains unknown. These previews represent partial or intermittent recordings independently of the six-channel cubicle contract.

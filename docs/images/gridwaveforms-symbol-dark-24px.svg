@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 64 64" fill="none">
+  <title>GridWaveforms Symbol (dark, 24px)</title>
+  <g id="graticule">
+    <line x1="30.0" y1="12.50" x2="30.0" y2="51.50" stroke="#334155" stroke-width="1.6"/>
+    <line x1="8.50" y1="32.0" x2="11.00" y2="32.0" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <g id="decision-window">
+    <rect x="6.0" y="10.0" width="52.0" height="44.0" rx="5.5" fill="none" stroke="#F8FAFC" stroke-width="4.2"/>
+    <line x1="48.0" y1="11.5" x2="48.0" y2="52.5" stroke="#F8FAFC" stroke-width="3.4"/>
+  </g>
+  <g id="phase-waveform">
+    <path d="M 16.50 32.00 C 20.21 25.60, 26.29 25.60, 23.25 32.00 C 25.11 38.40, 28.14 38.40, 30.00 32.00 C 32.70 16.20, 36.30 16.20, 39.00 32.00 C 41.52 45.60, 45.21 45.60, 48.00 35.50" fill="none" stroke="#38BDF8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48.00" cy="35.50" r="3.8" fill="#38BDF8" stroke="#0D1117" stroke-width="1.6"/>
+  </g>
+</svg>

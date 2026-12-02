@@ -1,0 +1,106 @@
+# config/dataset/mv_template_20kv.yaml
+#
+# multi_grid family, first grid tarball: Template20kV.
+#
+# Unlike the single-grid benchmark datasets, one Template20kV tarball contains MANY distinct
+# 20 kV grid topologies ("graphs", one graph_grid*.pickle each) with different bus/line counts.
+# We therefore skip the (per-graph, variable-size) GLOBAL view and produce only the
+# double-ended LINE view: each sample = one physical line = its two end-cubicles concatenated
+# to exactly 12 channels (3 currents + 3 voltages per end, current-first). The per-window graph
+# identity is carried in the labels as `graph_id` (derived from general/grid_graph).
+#
+# Raw header grammar (PowerFactory EMT, two-row header):
+#   top:  Cubicle(k)\pex_MainBus{bus}_MainLn_{from}_{to}_{circuit}   (a line appears at BOTH ends)
+#   sub:  c:Isec:{A,B,C} in A / c:Usec:{A,B,C} in V
+# This differs from the benchmark grids (MainLn{from}-{to}, dash-delimited); the multigrid
+# preprocessor uses the underscore grammar below.
+
+topology: "mv_template_20kv"
+raw_foldername: "Template20kV"
+
+# ------------------------------------------------------------------
+# Dataset workspace paths (Hydra interpolations of ${paths.multi_grid_root}).
+# Override at runtime: python -m ... paths.multi_grid_root=/your/path
+# ------------------------------------------------------------------
+dataset_directory: ${paths.multi_grid_root}
+raw_directory: ${paths.multi_grid_root}/raw
+preprocessed_directory: ${paths.multi_grid_root}/preprocessed
+windows_directory: ${paths.multi_grid_root}/windows
+tmp_data_directory: ${paths.multi_grid_root}/tmp
+
+# Backward-compatible fields used by existing scripts.
+data_directory: ${paths.multi_grid_root}/raw/Template20kV/data
+windows_local_dir: "windows/Template20kV"
+
+# ------------------------------------------------------------------
+# Raw dataset internal folder/file names (inside the extracted tarball)
+# ------------------------------------------------------------------
+data_samples_foldername: "data"
+labels_foldername: "labels"
+graphs_foldername: "graphs"
+# Detected at runtime if absent (settings.csv vs settings_clean.csv); this is the default.
+labels_filename: "settings_clean.csv"
+# multi_grid has one graph pickle per grid (graph_grid{N}.pickle); the per-sample graph file
+# is read from the labels column general/grid_graph, not from this single name.
+graph_filename: "graph_grid0.pickle"
+index_col: ""
+
+# ------------------------------------------------------------------
+# Time / sampling metadata
+# NOTE: verified/auto-detected from the time column during preprocessing (warn on mismatch).
+# ------------------------------------------------------------------
+sampling_frequency: 9_600  # Hz
+frequency: 50              # nominal system frequency (Hz)
+duration: 0.5              # seconds per simulation
+expected_start_time: 1.0   # simulation start time (s); event inception is later
+samples: 4801              # expected number of time-steps per simulation
+
+# One non-measurement column (time), then measurement columns in groups of 6.
+multiple_of: 6
+additional: 1
+
+# Time column in the two-row PowerFactory CSV header.
+time_top_label: "EvemtResult"
+expected_name: "b:tnow in s"
+event_start_column: "events/event_start"
+
+# ------------------------------------------------------------------
+# CSV header parsing rules
+# ------------------------------------------------------------------
+# Top labels, e.g.:
+#   Cubicle(5)\pex_MainBus0_MainLn_0_10_0     -> cubicle=Cubicle(5), mainbus=MainBus0, element=MainLn_0_10_0
+#   Cubicle\pex_MainBus0_Trf0-0ExtGrid        -> non-line element (excluded from the line view)
+feeder_regex: "^(?:PodesResult|EvemtResult|(?P<cubicle>[^\\\\]+)\\\\pex_(?P<mainbus>MainBus\\d+|Bus\\d+(?:IBR)?|[^_]+)_(?P<element>.+))$"
+
+# Line element grammar specific to multi_grid Template20kV (underscore-delimited, trailing circuit).
+line_regex: "^MainLn_(?P<from_bus>\\d+)_(?P<to_bus>\\d+)_(?P<circuit>\\d+)$"
+
+# Sub labels, e.g. "c:Isec:A in A", "c:Usec:C in V".
+sub_regex: "^(?:b:tnow in s|c:(?P<quantity>Isec|Usec):(?P<phase>[ABC]) in (?P<unit>A|V))$"
+
+feeder_types:
+  - Line
+  - Load
+  - Transformer
+  - IBR
+  - Other
+
+# ------------------------------------------------------------------
+# CSV format
+# ------------------------------------------------------------------
+seperator: ","
+decimal: "."
+encoding: "utf-8"
+file_ending: ".csv"
+
+# ------------------------------------------------------------------
+# Quantity / phase / unit mappings
+# ------------------------------------------------------------------
+units_allowed: ["V", "A"]
+quantity_map:
+  Usec: "Usec"
+  Isec: "Isec"
+phase_map:
+  A: "L1"
+  B: "L2"
+  C: "L3"

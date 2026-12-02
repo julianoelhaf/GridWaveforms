@@ -17,9 +17,10 @@ for file in "${files[@]}"; do
     [[ -f $file && ! -L $file ]]
 done
 
-# macOS ships Perl's shasum. Both commands use the same SHA-256 receipt format.
+# macOS also ships a non-GNU sha256sum with different verification flags.
+# Use Perl's shasum there to read the Linux build receipt.
 sha=(sha256sum)
-if ! command -v sha256sum >/dev/null; then
+if [[ $(uname -s) == Darwin ]] || ! command -v sha256sum >/dev/null; then
     sha=(shasum -a 256)
 fi
 
@@ -36,7 +37,8 @@ case "$mode" in
         (( ${#entries[@]} == 4 ))
         digest=${4:?missing build-time SHA-256 of SHA256SUMS}
         [[ $digest =~ ^[0-9a-f]{64}$ && -f SHA256SUMS && ! -L SHA256SUMS && -f SOURCE_COMMIT && ! -L SOURCE_COMMIT ]]
-        printf '%s  SHA256SUMS\n' "$digest" | "${sha[@]}" --check --strict
+        actual_digest=$("${sha[@]}" SHA256SUMS | cut -d' ' -f1)
+        [[ $actual_digest == "$digest" ]]
         cmp SOURCE_COMMIT <(printf '%s\n' "$commit")
         # Recompute from the actual filenames so renamed or unlisted archives also fail.
         "${sha[@]}" -- SOURCE_COMMIT "${files[@]}" | cmp SHA256SUMS -

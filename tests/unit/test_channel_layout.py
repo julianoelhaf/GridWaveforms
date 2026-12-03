@@ -6,14 +6,14 @@ code under test.
 """
 import pytest
 
-from psp_helper import constants
-from psp_helper.channel_layout import (
+from gridwaveforms import constants
+from gridwaveforms.channel_layout import (
     channel_indices,
     check_relay_block_layout,
     relay_block_cubicles,
 )
-from psp_helper.create_windows import FEATURE_GROUP_PATTERNS
-from psp_helper.windows_helper import build_feature_groups
+from gridwaveforms.create_windows import FEATURE_GROUP_PATTERNS
+from gridwaveforms.windows_helper import build_feature_groups
 
 PROTECT90_RELAYS = [
     "Bus_1_Line_01_02A",

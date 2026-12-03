@@ -15,10 +15,10 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from psp_helper.io import registry
-from psp_helper.io.pf_loader_cigre_mv import PFLoaderCigreMV
-from psp_helper.io.pf_loader_evemtbench import PFLoaderEvEMTBench
-from psp_helper.io.pf_loader_protect90 import PFLoaderProtect90
+from gridwaveforms.io import registry
+from gridwaveforms.io.pf_loader_cigre_mv import PFLoaderCigreMV
+from gridwaveforms.io.pf_loader_evemtbench import PFLoaderEvEMTBench
+from gridwaveforms.io.pf_loader_protect90 import PFLoaderProtect90
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOADERS = [PFLoaderEvEMTBench, PFLoaderCigreMV]
@@ -300,7 +300,7 @@ def _dataset_topologies():
     import yaml
 
     out = []
-    for path in sorted((REPO_ROOT / "src" / "psp_helper" / "conf" / "dataset").glob("*.yaml")):
+    for path in sorted((REPO_ROOT / "src" / "gridwaveforms" / "conf" / "dataset").glob("*.yaml")):
         doc = yaml.safe_load(path.read_text()) or {}
         if "topology" in doc:
             out.append((path.name, doc.get("loader_name") or doc["topology"]))

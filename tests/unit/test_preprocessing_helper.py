@@ -7,8 +7,8 @@ from typing import cast
 import pandas as pd
 import pytest
 
-from psp_helper.config import MainConfig
-from psp_helper.preprocessing_helper import (
+from gridwaveforms.config import MainConfig
+from gridwaveforms.preprocessing_helper import (
     ValidationResult,
     create_tar_archive,
     validate_dataframe_structure,

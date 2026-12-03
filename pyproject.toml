@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gridwaveforms"
-version = "0.3.0rc5"
+version = "0.3.0rc6"
 description = "Turn voltage and current recordings into decision windows for reproducible power-system fault and event analysis."
 readme = "README.md"
 authors = [{ name = "Julian Oelhaf", email = "julian.oelhaf@fau.de" }]
@@ -33,11 +33,11 @@ classifiers = [
 
 [project.optional-dependencies]
 # 'contract' pulls the (light, pure-python) dep needed to run conformance validation
-# (psp_helper.contract_check / the check_windows conformance invariant).
+# (gridwaveforms.contract_check / the check_windows conformance invariant).
 contract = ["jsonschema>=4.18"]
-# 'ml' pulls torch, needed only by psp_helper.data (WindowedMemmapDataset,
+# 'ml' pulls torch, needed only by gridwaveforms.data (WindowedMemmapDataset,
 # make_dataloader). The windowing/preprocessing pipeline does not import torch,
-# so it stays out of the base dependencies -- but note that psp_helper.data has
+# so it stays out of the base dependencies -- but note that gridwaveforms.data has
 # ALWAYS required it, while nothing declared it until now.
 ml = ["torch"]
 # Offline wheel tests run with the build backend installed in the test environment.
@@ -63,16 +63,16 @@ markers = [
 # Measure the whole source tree, including files no test imports. cli/ and data/
 # have no __init__.py, so without `include_namespace_packages` (below) coverage
 # silently left them out of the TOTAL. `pytest --cov` uses this source;
-# CI's `--cov=psp_helper` overrides it but keeps the omit/namespace settings.
-source = ["src/gridwaveforms", "src/psp_helper"]
+# CI's `--cov=gridwaveforms` overrides it but keeps the omit/namespace settings.
+source = ["src/gridwaveforms"]
 omit = [
     # I/O throughput benchmarks (wall-clock timing of disk reads / copies on the
     # cluster). Their output is a timing table, not a result a unit test can
     # assert on, so they are deliberately left out of the measurement rather
     # than covered by line-touching tests.
-    "src/psp_helper/cli/bench_direct.py",
-    "src/psp_helper/cli/bench_loader.py",
-    "src/psp_helper/cli/bench_window_copy.py",
+    "src/gridwaveforms/cli/bench_direct.py",
+    "src/gridwaveforms/cli/bench_loader.py",
+    "src/gridwaveforms/cli/bench_window_copy.py",
 ]
 
 [tool.coverage.report]
@@ -83,4 +83,4 @@ skip_covered = false
 include_namespace_packages = true
 
 [tool.setuptools.package-data]
-"psp_helper.conf" = ["*.yaml", "*/*.yaml"]
+"gridwaveforms.conf" = ["*.yaml", "*/*.yaml"]

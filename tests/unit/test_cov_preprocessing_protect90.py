@@ -1,6 +1,6 @@
 """Unit tests for the PROTECT-90 (legacy 90 kV PODES .txt) preprocessing pipeline.
 
-Covers ``psp_helper.preprocessing_protect90``:
+Covers ``gridwaveforms.preprocessing_protect90``:
   * feeder / sub-label parsing with the real regexes from
     ``config/dataset/hv_double_line_90kv.yaml``,
   * header transformation to ``Bus_{bus}_{type}_{id}_{qty}_{phase}_{unit}``,
@@ -19,12 +19,12 @@ import pandas as pd
 import pytest
 from omegaconf import OmegaConf
 
-from psp_helper import preprocessing_protect90 as p90
-from psp_helper.constants import TIME_OUTPUT_NAME
+from gridwaveforms import preprocessing_protect90 as p90
+from gridwaveforms.constants import TIME_OUTPUT_NAME
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CFG_90KV = OmegaConf.load(
-    os.path.join(REPO_ROOT, "src", "psp_helper", "conf", "dataset", "hv_double_line_90kv.yaml")
+    os.path.join(REPO_ROOT, "src", "gridwaveforms", "conf", "dataset", "hv_double_line_90kv.yaml")
 )
 FEEDER_RE = re.compile(str(CFG_90KV.feeder_regex))
 SUB_RE = re.compile(str(CFG_90KV.sub_regex))

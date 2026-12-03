@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from psp_helper.windows.local_view import LocalViewArray
+from gridwaveforms.windows.local_view import LocalViewArray
 
 
 N, L, R, C = 3, 5, 4, 6
@@ -198,7 +198,7 @@ def test_full_slice_is_guarded(X_global):
     __array__ refusing and materialize() demanding force=True are pointless if
     the slice path allocates the same bytes without a word.
     """
-    from psp_helper.windows import local_view as lv
+    from gridwaveforms.windows import local_view as lv
 
     v = LocalViewArray(X_global, n_locals=R, channels_per_local=C)
     original = lv.MAX_BATCH_GIB
@@ -211,7 +211,7 @@ def test_full_slice_is_guarded(X_global):
 
 
 def test_batch_guard_scales_with_request(monkeypatch, X_global):
-    from psp_helper.windows import local_view as lv
+    from gridwaveforms.windows import local_view as lv
 
     monkeypatch.setattr(lv, "MAX_BATCH_GIB", 1e-9)
     v = LocalViewArray(X_global, n_locals=R, channels_per_local=C)

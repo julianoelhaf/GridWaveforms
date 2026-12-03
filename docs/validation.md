@@ -23,7 +23,7 @@ Use the changelog to track API deprecations and migrations. Before changing a do
 
 ## Candidate scope
 
-The GridWaveforms package version is 0.3.0rc5. The timing extension targets window contract 1.1.0 and adds optional metadata for new partitions. Readers accept existing 1.0 partitions. The contract names the original PROTECT-90 and EvEMTBench-v0.2 window profiles. A profile name identifies a representation. Raw dataset releases and evaluation split releases have their own versions.
+The GridWaveforms package version is 0.3.0rc6. The timing extension targets window contract 1.1.0 and adds optional metadata for new partitions. Readers accept existing 1.0 partitions. The contract names the original PROTECT-90 and EvEMTBench-v0.2 window profiles. A profile name identifies a representation. Raw dataset releases and evaluation split releases have their own versions.
 
 | Source and user need | Public promise | Verification performed |
 |---|---|---|

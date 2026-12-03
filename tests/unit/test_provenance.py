@@ -1,4 +1,4 @@
-"""Tests for psp_helper.provenance and the ``producer`` block of window manifests."""
+"""Tests for gridwaveforms.provenance and the ``producer`` block of window manifests."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-import psp_helper
-from psp_helper import provenance
-from psp_helper.windows.manifest import build_windows_manifest, manifest_matches_config
+import gridwaveforms
+from gridwaveforms import provenance
+from gridwaveforms.windows.manifest import build_windows_manifest, manifest_matches_config
 
 _HAS_GIT = shutil.which("git") is not None
 needs_git = pytest.mark.skipif(not _HAS_GIT, reason="git not installed")
@@ -124,8 +124,8 @@ def test_producer_block_resolves_imported_module_not_cwd(
     block = provenance.producer_block()
     assert set(block) == PRODUCER_KEYS
     assert block["package"] == "gridwaveforms"
-    assert block["module_file"] == str(Path(psp_helper.__file__).resolve())
-    expected = provenance.git_provenance(Path(psp_helper.__file__).resolve())
+    assert block["module_file"] == str(Path(gridwaveforms.__file__).resolve())
+    expected = provenance.git_provenance(Path(gridwaveforms.__file__).resolve())
     assert block["git_commit"] == expected["commit"]
     # outside a Hydra app no dataset config is known
     assert block["dataset_config_name"] is None

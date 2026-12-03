@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.field import read_rte_csv, read_socal_capture
+from gridwaveforms.field import read_rte_csv, read_socal_capture
 
 
 def test_rte_partial_record(tmp_path):

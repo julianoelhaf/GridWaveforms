@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.constants import DEFAULT_STRIDE, TIME_OUTPUT_NAME
-from psp_helper.windows.episode_store import (
+from gridwaveforms.constants import DEFAULT_STRIDE, TIME_OUTPUT_NAME
+from gridwaveforms.windows.episode_store import (
     EpisodeStore,
     EpisodeWindowArray,
     GridParams,
@@ -25,7 +25,7 @@ from psp_helper.windows.episode_store import (
     episode_store_paths,
     write_episode_store,
 )
-from psp_helper.windows_helper import create_sliding_windows
+from gridwaveforms.windows_helper import create_sliding_windows
 
 
 FS = 9600
@@ -293,9 +293,9 @@ def test_episode_labels_row_roundtrip():
     from dataclasses import asdict
     from enum import Enum
 
-    from psp_helper.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
-    from psp_helper.schemas.events import EpisodeLabels
-    from psp_helper.windows.episode_store import episode_labels_from_row
+    from gridwaveforms.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
+    from gridwaveforms.schemas.events import EpisodeLabels
+    from gridwaveforms.windows.episode_store import episode_labels_from_row
 
     original = EpisodeLabels(
         sample_id=7,
@@ -331,8 +331,8 @@ def test_episode_labels_row_roundtrip():
 
 
 def test_episode_labels_from_row_handles_missing_optionals():
-    from psp_helper.schemas.enums import EventFamily, EventType
-    from psp_helper.windows.episode_store import episode_labels_from_row
+    from gridwaveforms.schemas.enums import EventFamily, EventType
+    from gridwaveforms.windows.episode_store import episode_labels_from_row
 
     row = pd.Series(
         {
@@ -367,7 +367,7 @@ def test_local_view_composes_over_episode_store(store):
     store costs no extra machinery: the local view's index arithmetic runs on
     top of the episode store's, and nothing is materialized at either level.
     """
-    from psp_helper.windows.local_view import LocalViewArray
+    from gridwaveforms.windows.local_view import LocalViewArray
 
     grid = GridParams(window_size=10, step_length=5, offset_samples=0)
     windows = EpisodeWindowArray(store, grid)
@@ -390,7 +390,7 @@ def test_local_view_composes_over_episode_store(store):
 
 
 def test_local_view_over_episode_store_stays_lazy(store):
-    from psp_helper.windows.local_view import LocalViewArray
+    from gridwaveforms.windows.local_view import LocalViewArray
 
     windows = EpisodeWindowArray(store, GridParams(10, 5, 0))
     local = LocalViewArray(windows, n_locals=F // 6, channels_per_local=6)
@@ -408,7 +408,7 @@ def test_derived_labels_path_varies_with_W_and_S(tmp_path):
     The store is (W, S)-independent but its derived labels are not, so the cache
     filename must carry them or one config would serve another's labels.
     """
-    from psp_helper.windows.episode_store import derived_labels_path
+    from gridwaveforms.windows.episode_store import derived_labels_path
 
     cfg_a = _config(0.05, 0.005)
     cfg_b = _config(0.02, 0.005)
@@ -433,7 +433,7 @@ def _fake_store_for_cache(tmp_path, n_windows: int = 3):
 
 
 def test_label_cache_hit_when_key_and_row_count_agree(tmp_path, monkeypatch):
-    from psp_helper.windows import episode_store as es
+    from gridwaveforms.windows import episode_store as es
 
     cfg = _config(0.05, 0.005)
     cfg.dataset.windows_directory = str(tmp_path)
@@ -461,7 +461,7 @@ def test_label_cache_ignored_when_row_count_disagrees(tmp_path, monkeypatch):
     Belt and braces: even with a matching content key, a row count that
     disagrees with the grid must force re-derivation.
     """
-    from psp_helper.windows import episode_store as es
+    from gridwaveforms.windows import episode_store as es
 
     cfg = _config(0.05, 0.005)
     cfg.dataset.windows_directory = str(tmp_path)
@@ -492,7 +492,7 @@ def test_label_cache_ignored_when_row_count_disagrees(tmp_path, monkeypatch):
 
 def test_label_cache_ignored_when_key_is_stale(tmp_path, monkeypatch):
     """A cache whose content key no longer matches must not be trusted."""
-    from psp_helper.windows import episode_store as es
+    from gridwaveforms.windows import episode_store as es
 
     cfg = _config(0.05, 0.005)
     cfg.dataset.windows_directory = str(tmp_path)
@@ -520,7 +520,7 @@ def test_label_cache_ignored_when_key_is_stale(tmp_path, monkeypatch):
 
 
 def test_episode_store_exists(tmp_path, store):
-    from psp_helper.windows.episode_store import episode_store_exists
+    from gridwaveforms.windows.episode_store import episode_store_exists
 
     cfg = _config(0.05, 0.005)
     cfg.dataset.windows_directory = str(tmp_path / "nothing")
@@ -538,7 +538,7 @@ def test_writer_rejects_reserved_label_keys(tmp_path):
     `**labels` wins on collision, so a label named 'length' would overwrite the
     episode byte length and corrupt every offset derived from it.
     """
-    from psp_helper.windows.episode_store import RESERVED_EPISODE_FIELDS
+    from gridwaveforms.windows.episode_store import RESERVED_EPISODE_FIELDS
 
     assert "length" in RESERVED_EPISODE_FIELDS
     with pytest.raises(ValueError, match="collide with the store"):
@@ -558,7 +558,7 @@ def test_writer_rejects_reserved_label_keys(tmp_path):
 
 
 def test_window_array_full_slice_is_guarded(store):
-    from psp_helper.windows import local_view as lv
+    from gridwaveforms.windows import local_view as lv
 
     arr = EpisodeWindowArray(store, GridParams(10, 5, 0))
     original = lv.MAX_BATCH_GIB
@@ -612,7 +612,7 @@ def test_window_index_is_memoized(store):
 
 
 def test_label_cache_key_changes_with_store_and_config(tmp_path, store):
-    from psp_helper.windows.episode_store import _label_cache_key
+    from gridwaveforms.windows.episode_store import _label_cache_key
 
     cfg = _config(0.05, 0.005)
     grid = GridParams(10, 5, 0)
@@ -627,7 +627,7 @@ def test_label_cache_key_changes_with_store_and_config(tmp_path, store):
 
 def test_label_cache_key_changes_with_the_labelling_version(store, monkeypatch):
     # A labeller fix changes the labels of an unchanged store; only the version shows it.
-    from psp_helper.windows import episode_store as es
+    from gridwaveforms.windows import episode_store as es
 
     cfg = _config(0.05, 0.005)
     grid = GridParams(10, 5, 0)
@@ -640,7 +640,7 @@ def test_label_cache_key_sees_a_same_second_rebuild(store):
     # Same size, mtime moved by less than a second: a whole-second mtime missed this.
     import os
 
-    from psp_helper.windows.episode_store import _label_cache_key
+    from gridwaveforms.windows.episode_store import _label_cache_key
 
     cfg = _config(0.05, 0.005)
     grid = GridParams(10, 5, 0)
@@ -664,7 +664,7 @@ def test_writer_temp_names_are_per_process(tmp_path):
     With a shared ".tmp" name they would write into the same files at the same
     time and corrupt each other.
     """
-    from psp_helper.windows.episode_store import EpisodeStoreWriter
+    from gridwaveforms.windows.episode_store import EpisodeStoreWriter
 
     paths = dict(
         signal_path=tmp_path / "E.raw",
@@ -694,7 +694,7 @@ def test_two_writers_to_same_target_both_commit(tmp_path, monkeypatch):
     Simulate the parallel jobs: distinct temp suffixes, sequential commits, and
     the final store must be valid rather than a mix of the two.
     """
-    from psp_helper.windows import episode_store as es
+    from gridwaveforms.windows import episode_store as es
 
     sig_p = tmp_path / "E.raw"
     time_p = tmp_path / "E_time.raw"

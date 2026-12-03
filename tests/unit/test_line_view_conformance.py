@@ -24,16 +24,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import contract_check as cc
-from psp_helper.check_line_windows import check_line_window_set
-from psp_helper.io.feature_meta import build_channels_descriptor, save_feature_metadata
-from psp_helper.preprocessing_sim_data_multigrid import (
+from gridwaveforms import contract_check as cc
+from gridwaveforms.check_line_windows import check_line_window_set
+from gridwaveforms.io.feature_meta import build_channels_descriptor, save_feature_metadata
+from gridwaveforms.preprocessing_sim_data_multigrid import (
     GENERIC_LINE_CHANNELS,
     process_result_csv,
     split_line_columns,
 )
-from psp_helper.create_line_windows import LINE_STRIDE, create_line_windows, extract_result_line_windows
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.create_line_windows import LINE_STRIDE, create_line_windows, extract_result_line_windows
+from gridwaveforms.windows_helper import generate_paths
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -45,7 +45,7 @@ def cfg():
     from hydra.core.global_hydra import GlobalHydra
 
     GlobalHydra.instance().clear()
-    with initialize_config_dir(config_dir=str(_REPO / "src" / "psp_helper" / "conf"), version_base=None):
+    with initialize_config_dir(config_dir=str(_REPO / "src" / "gridwaveforms" / "conf"), version_base=None):
         c = compose(
             config_name="main-config.yaml",
             overrides=[

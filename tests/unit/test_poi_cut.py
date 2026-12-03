@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.constants import TIME_OUTPUT_NAME
-from psp_helper.create_episode_store import _period_of_interest_slice
-from psp_helper.timebase import period_of_interest_rows
-from psp_helper.windows_helper import create_sliding_windows
+from gridwaveforms.constants import TIME_OUTPUT_NAME
+from gridwaveforms.create_episode_store import _period_of_interest_slice
+from gridwaveforms.timebase import period_of_interest_rows
+from gridwaveforms.windows_helper import create_sliding_windows
 
 POI = 0.08
 

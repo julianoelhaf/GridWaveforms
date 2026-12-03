@@ -1,4 +1,4 @@
-"""Unit tests for the standalone window-report module (psp_helper.window_report).
+"""Unit tests for the standalone window-report module (gridwaveforms.window_report).
 
 Covers both entry points:
   * generate_window_report  — per-config report (y=None reads parquet; y passed
@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.window_report import generate_overall_report, generate_window_report
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.window_report import generate_overall_report, generate_window_report
+from gridwaveforms.windows_helper import generate_paths
 
 
 def _make_config(windows_dir, raw_folder, topo="hv_double_line_110kv",

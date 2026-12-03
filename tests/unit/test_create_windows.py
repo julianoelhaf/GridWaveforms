@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import create_windows
-from psp_helper.constants import TIME_OUTPUT_NAME
+from gridwaveforms import create_windows
+from gridwaveforms.constants import TIME_OUTPUT_NAME
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def test_extract_windows_from_dataframe_no_windows(mock_config):
     """
     # Mock create_sliding_windows to return an empty list
     with patch(
-        "psp_helper.create_windows.create_sliding_windows",
+        "gridwaveforms.create_windows.create_sliding_windows",
         return_value=[],
     ):
         # DataFrame MUST contain the time column so we don't trigger the KeyError
@@ -94,15 +94,15 @@ def test_extract_windows_from_dataframe_success(mock_config):
     # Mock everything
     with (
         patch(
-            "psp_helper.create_windows.create_sliding_windows",
+            "gridwaveforms.create_windows.create_sliding_windows",
             return_value=mock_windows,
         ),
         patch(
-            "psp_helper.create_windows.create_episode_labels",
+            "gridwaveforms.create_windows.create_episode_labels",
             return_value={"mock_ep": 1},
         ),
         patch(
-            "psp_helper.create_windows.label_episode_windows_to_df"
+            "gridwaveforms.create_windows.label_episode_windows_to_df"
         ) as mock_label_func,
     ):
 
@@ -134,7 +134,7 @@ def test_extract_windows_from_dataframe_success(mock_config):
 def test_extract_and_label_windows_batch(mock_config):
     # Test aggregation across a batch
     with patch(
-        "psp_helper.create_windows.extract_windows_from_dataframe"
+        "gridwaveforms.create_windows.extract_windows_from_dataframe"
     ) as mock_extract:
         # returns (X_batch, y_batch)
         X1 = np.zeros((2, 10, 1))

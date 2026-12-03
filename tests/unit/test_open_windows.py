@@ -7,8 +7,8 @@ import pandas as pd
 import pytest
 
 from gridwaveforms import open_windows, sidecars_for
-from psp_helper.io.feature_meta import build_channels_descriptor, save_feature_metadata
-from psp_helper.windows.manifest import feature_hash_from_meta
+from gridwaveforms.io.feature_meta import build_channels_descriptor, save_feature_metadata
+from gridwaveforms.windows.manifest import feature_hash_from_meta
 
 
 @pytest.fixture
@@ -117,7 +117,7 @@ def test_historical_timing_keeps_unknown_fields_unknown(partition):
 def test_timing_descriptor_must_agree_with_the_recording(partition):
     from types import SimpleNamespace
 
-    from psp_helper.timing import resolve_timing
+    from gridwaveforms.timing import resolve_timing
 
     raw, _ = partition
     cfg = SimpleNamespace(
@@ -202,7 +202,7 @@ def test_labels_load_on_first_access_and_relay_reads_bounded_regions(
         relay.x[::-1, ::-1, 1:4], expected[::-1, ::-1][:, :, idx[1:4]]
     )
     np.testing.assert_array_equal(relay.x[2, 0, -1], expected[2, 0, idx[-1]])
-    monkeypatch.setattr("psp_helper.windows.local_view.MAX_BATCH_GIB", 0)
+    monkeypatch.setattr("gridwaveforms.windows.local_view.MAX_BATCH_GIB", 0)
     with pytest.raises(MemoryError, match="fewer windows"):
         relay.x[:]
     assert np.shares_memory(relay.x[:, :, 0], windows.x)

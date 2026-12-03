@@ -1,4 +1,4 @@
-"""Tests for the name-based relay split (psp_helper.local_view + create_local_windows).
+"""Tests for the name-based relay split (gridwaveforms.local_view + create_local_windows).
 
 Ported from the synthetic self-test in sim2real-dfr-fault-analysis
 (tests/test_local_view_synthetic.py), plus an end-to-end run of
@@ -17,13 +17,13 @@ import pandas as pd
 import pytest
 from omegaconf import OmegaConf
 
-from psp_helper.create_local_windows import (
+from gridwaveforms._relay_export import (
     create_local_windows,
     generate_local_paths,
     validate_local_outputs,
 )
-from psp_helper.io.feature_meta import load_feature_metadata, save_feature_metadata
-from psp_helper.local_view import (
+from gridwaveforms.io.feature_meta import load_feature_metadata, save_feature_metadata
+from gridwaveforms.local_view import (
     DEFAULT_CHANNEL_ORDER,
     build_local_view_layout,
     convert_block_to_local,
@@ -146,7 +146,7 @@ def test_local_channels_descriptor():
 
 
 def test_config_default_matches_module_default():
-    with files("psp_helper.conf").joinpath("local_view", "default.yaml").open() as stream:
+    with files("gridwaveforms.conf").joinpath("local_view", "default.yaml").open() as stream:
         cfg = OmegaConf.load(stream)
     assert tuple(cfg.channel_order) == DEFAULT_CHANNEL_ORDER
     assert cfg.expected_num_relays == 8
@@ -290,7 +290,7 @@ def test_local_meta_conforms_to_contract_schema(tmp_path):
     jsonschema = pytest.importorskip("jsonschema")
     cfg, paths, *_ = _write_global_set(tmp_path, n_relays=2, n=3, l=4)
     create_local_windows(cfg)
-    from psp_helper.contract_check import contract_dir
+    from gridwaveforms.contract_check import contract_dir
 
     schema = json.loads((contract_dir() / "meta.schema.json").read_text())
     jsonschema.validate(load_feature_metadata(paths["x_local"]), schema)
@@ -343,7 +343,7 @@ def test_disabled_writes_nothing(tmp_path):
 
 
 def test_window_set_discovery_ignores_local_sets(tmp_path):
-    from psp_helper import check_line_windows, contract_check
+    from gridwaveforms import check_line_windows, contract_check
 
     cfg, paths, *_ = _write_global_set(tmp_path, n_relays=2, n=3, l=4)
     create_local_windows(cfg)
@@ -354,7 +354,7 @@ def test_window_set_discovery_ignores_local_sets(tmp_path):
 
 def test_opaque_relay_descriptors_drive_tensor_and_labels(tmp_path):
     from gridwaveforms.create_local_windows import create_local_windows as write
-    from psp_helper.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
+    from gridwaveforms.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
 
     cfg, paths, _, relays, X, y = _write_global_set(tmp_path, n_relays=2, n=3, l=4)
     cfg.local_view.expected_num_relays = None
@@ -401,7 +401,7 @@ def test_opaque_relay_descriptors_drive_tensor_and_labels(tmp_path):
 
 def test_external_profile_display_names_are_free_text():
     from gridwaveforms.local_view import build_local_view_layout as layout
-    from psp_helper.io.feature_meta import build_channels_descriptor
+    from gridwaveforms.io.feature_meta import build_channels_descriptor
 
     names, relays = make_feature_names(2)
     channels = build_channels_descriptor(names)
@@ -417,7 +417,7 @@ def test_external_profile_display_names_are_free_text():
 
 
 def test_relay_writer_requires_complete_marked_source(tmp_path):
-    from psp_helper.windows.manifest import get_manifest_paths, write_manifest_atomic
+    from gridwaveforms.windows.manifest import get_manifest_paths, write_manifest_atomic
 
     cfg, paths, *_ = _write_global_set(tmp_path, n_relays=2, n=3, l=4)
     source_manifest, _ = get_manifest_paths(paths["x_global"])
@@ -451,7 +451,7 @@ def test_source_and_reserved_label_names_can_never_be_overwritten():
 
 
 def test_undeclared_profile_on_unknown_topology_preserves_descriptor_authority(tmp_path):
-    from psp_helper.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
+    from gridwaveforms.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
 
     cfg, paths, names, relays, X, _ = _write_global_set(tmp_path, 2, 3, 4, topology="external-feeder")
     meta_path = Path(paths["x_global"] + ".meta.json")
@@ -477,7 +477,7 @@ def test_undeclared_profile_on_unknown_topology_preserves_descriptor_authority(t
     ("sampling_frequency", 200.01),
 ])
 def test_timing_must_match_the_source_even_when_filename_and_shape_agree(tmp_path, field, new_value):
-    from psp_helper.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
+    from gridwaveforms.windows.manifest import get_manifest_paths, mark_done_atomic, write_manifest_atomic
 
     cfg, paths, *_ = _write_global_set(tmp_path, 2, 3, 4)
     source_manifest, done = get_manifest_paths(paths["x_global"])
@@ -555,7 +555,7 @@ def test_public_export_rejects_destination_aliases_and_unrelated_files(tmp_path)
 
 def test_public_export_validation_failure_has_no_visible_partition_and_can_retry(tmp_path, monkeypatch):
     from gridwaveforms.create_local_windows import create_local_windows as export
-    import psp_helper.create_local_windows as writer
+    import gridwaveforms._relay_export as writer
 
     cfg, paths, *_ = _write_global_set(tmp_path, 2, 3, 4)
     source = Path(paths["x_global"]).parent

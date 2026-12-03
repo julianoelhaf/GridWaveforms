@@ -1,4 +1,4 @@
-"""Edge-case tests for the episode-contiguous store (``psp_helper.windows.episode_store``).
+"""Edge-case tests for the episode-contiguous store (``gridwaveforms.windows.episode_store``).
 
 Complements ``test_episode_store.py`` (grid parity, round-trip, label cache) with the
 refusal paths a damaged or mismatched store must hit, the writer's invariants (no
@@ -18,8 +18,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.windows import episode_store as es
-from psp_helper.windows.episode_store import (
+from gridwaveforms.windows import episode_store as es
+from gridwaveforms.windows.episode_store import (
     EpisodeStore,
     EpisodeStoreWriter,
     EpisodeWindowArray,
@@ -349,7 +349,7 @@ def test_closing_an_empty_writer_leaves_nothing(tmp_path):
 
 
 def test_failure_while_finalizing_leaves_no_store(tmp_path, monkeypatch):
-    import psp_helper.io.feature_meta as fm
+    import gridwaveforms.io.feature_meta as fm
 
     def disk_full(**kwargs):
         raise OSError("No space left on device")

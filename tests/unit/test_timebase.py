@@ -10,12 +10,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.constants import TIME_OUTPUT_NAME
-from psp_helper.create_episode_store import _period_of_interest_slice
-from psp_helper.errors import SamplingRateMismatchError
-from psp_helper.io.feature_meta import save_feature_metadata
-from psp_helper.timebase import check_sampling_frequency, estimate_sampling_frequency
-from psp_helper.windows_helper import _check_against_feature_metadata, create_sliding_windows
+from gridwaveforms.constants import TIME_OUTPUT_NAME
+from gridwaveforms.create_episode_store import _period_of_interest_slice
+from gridwaveforms.errors import SamplingRateMismatchError
+from gridwaveforms.io.feature_meta import save_feature_metadata
+from gridwaveforms.timebase import check_sampling_frequency, estimate_sampling_frequency
+from gridwaveforms.windows_helper import _check_against_feature_metadata, create_sliding_windows
 
 
 def _time_axis(fs, n=None, round_to_us=False):

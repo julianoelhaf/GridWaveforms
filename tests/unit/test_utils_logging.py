@@ -1,6 +1,6 @@
 import logging
 import pytest
-from psp_helper.utils import logging as psp_logging
+from gridwaveforms.utils import logging as psp_logging
 
 
 def test_get_logger_returns_logger():

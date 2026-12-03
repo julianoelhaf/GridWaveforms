@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for the psp_helper test suite."""
+"""Shared pytest fixtures for the gridwaveforms test suite."""
 
 import logging
 
@@ -9,7 +9,7 @@ import pytest
 def _psp_loggers_reach_caplog(monkeypatch):
     """Let ``caplog`` see records from the package's non-propagating loggers.
 
-    ``psp_helper.utils.logging.get_logger`` sets ``propagate = False`` on every
+    ``gridwaveforms.utils.logging.get_logger`` sets ``propagate = False`` on every
     package logger (so applications do not get duplicate lines). ``caplog``
     installs its handler on the root logger, so whether it sees those records
     depends on the pytest version: pytest >= 9.1 additionally attaches the
@@ -25,7 +25,7 @@ def _psp_loggers_reach_caplog(monkeypatch):
     """
     for name, logger in list(logging.root.manager.loggerDict.items()):
         if (
-            (name == "psp_helper" or name.startswith("psp_helper."))
+            (name == "gridwaveforms" or name.startswith("gridwaveforms."))
             and isinstance(logger, logging.Logger)
             and not logger.propagate
         ):

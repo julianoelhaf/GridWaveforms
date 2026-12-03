@@ -18,9 +18,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import psp_helper.windows.local_loader as ll_module
-from psp_helper.windows.local_loader import LocalViewWindowLoader
-from psp_helper.windows.local_view import LocalViewArray
+import gridwaveforms.windows.local_loader as ll_module
+from gridwaveforms.windows.local_loader import LocalViewWindowLoader
+from gridwaveforms.windows.local_view import LocalViewArray
 
 
 # ---------------------------------------------------------------------------

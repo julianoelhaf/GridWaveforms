@@ -1,4 +1,4 @@
-"""Coverage for ``psp_helper.schemas.events`` -- the label records the store persists.
+"""Coverage for ``gridwaveforms.schemas.events`` -- the label records the store persists.
 
 Pins the human-readable renderings (used in logs and reports) and the
 immutability of episode labels, which the episode store relies on when it
@@ -11,7 +11,7 @@ import dataclasses
 
 import pytest
 
-from psp_helper.schemas.enums import (
+from gridwaveforms.schemas.enums import (
     EventFamily,
     EventType,
     FaultCategory,
@@ -19,7 +19,7 @@ from psp_helper.schemas.enums import (
     SwitchCategory,
     WindowStatus,
 )
-from psp_helper.schemas.events import EpisodeLabels, WindowLabels, _format_label
+from gridwaveforms.schemas.events import EpisodeLabels, WindowLabels, _format_label
 
 
 def _episode(**overrides) -> EpisodeLabels:

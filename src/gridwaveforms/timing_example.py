@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 
 from gridwaveforms import open_windows
-from psp_helper.create_windows import create_windows
-from psp_helper.example import write_example_episode
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.create_windows import create_windows
+from gridwaveforms.example import write_example_episode
+from gridwaveforms.windows_helper import generate_paths
 
 
 def compare(directory: Path) -> tuple[pd.DataFrame, dict[str, list[float]]]:
@@ -37,7 +37,7 @@ def compare(directory: Path) -> tuple[pd.DataFrame, dict[str, list[float]]]:
             "window_extraction.nominal_frequency_hz=50",
             *step_overrides,
         ]
-        with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+        with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
             cfg = compose(config_name="main-config", overrides=overrides)
         # One global X per partition keeps all three outputs directly readable.
         workspace = directory / recipe / ("eighth-cycle-step" if step_overrides else "5ms-step")

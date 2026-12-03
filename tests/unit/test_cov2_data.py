@@ -1,4 +1,4 @@
-"""Additional tests for ``psp_helper.data`` (needs PyTorch).
+"""Additional tests for ``gridwaveforms.data`` (needs PyTorch).
 
 Complements ``test_dataloader_factory.py`` and ``test_windowed_memmap_dataset.py``:
 worker-count derivation from a malformed SLURM variable, the config-driven loader
@@ -14,8 +14,8 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from psp_helper.data import dataloader as dl  # noqa: E402
-from psp_helper.data.windowed_memmap_dataset import WindowedMemmapDataset  # noqa: E402
+from gridwaveforms.data import dataloader as dl  # noqa: E402
+from gridwaveforms.data.windowed_memmap_dataset import WindowedMemmapDataset  # noqa: E402
 
 
 @pytest.fixture

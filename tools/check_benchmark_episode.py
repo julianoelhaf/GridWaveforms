@@ -10,8 +10,8 @@ import pandas as pd
 from evemtbench.data.windows import load_windows
 from gridwaveforms import open_windows
 from gridwaveforms.create_local_windows import create_local_windows
-from psp_helper.contract_check import validate_window_set
-from psp_helper.create_windows import create_windows
+from gridwaveforms.contract_check import validate_window_set
+from gridwaveforms.create_windows import create_windows
 
 
 def join(windows, step):
@@ -55,7 +55,7 @@ def main():
     record.to_pickle(episodes / f"{args.episode}_sample_{topo}.pkl")
     settings = pd.read_csv(args.settings, index_col=0)
     settings.loc[[args.episode]].to_csv(folder / "settings_clean.csv")
-    with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
         cfg = compose(config_name="main-config", overrides=[f"dataset={topo}", "+local_view=default", "local_view.expected_num_relays=null"])
     cfg.paths.benchmark_root = str(base)
     cfg.window_extraction.window_length = 0.05

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from psp_helper.contract_check import sidecars_for
+from gridwaveforms.contract_check import sidecars_for
 
 
 def read(path):

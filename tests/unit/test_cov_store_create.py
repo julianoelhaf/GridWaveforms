@@ -1,4 +1,4 @@
-"""Coverage for ``psp_helper.create_episode_store``.
+"""Coverage for ``gridwaveforms.create_episode_store``.
 
 The entry point is driven end to end against synthetic preprocessed episodes
 (the loader, the batch generator and label construction are monkeypatched).
@@ -17,17 +17,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import create_episode_store as ces
-from psp_helper.constants import TIME_OUTPUT_NAME
-from psp_helper.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
-from psp_helper.schemas.events import EpisodeLabels
-from psp_helper.windows.episode_store import (
+from gridwaveforms import create_episode_store as ces
+from gridwaveforms.constants import TIME_OUTPUT_NAME
+from gridwaveforms.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
+from gridwaveforms.schemas.events import EpisodeLabels
+from gridwaveforms.windows.episode_store import (
     EpisodeStore,
     EpisodeWindowArray,
     episode_store_paths,
     grid_params_from_config,
 )
-from psp_helper.windows_helper import create_sliding_windows
+from gridwaveforms.windows_helper import create_sliding_windows
 
 FS = 1000
 POI = 0.03

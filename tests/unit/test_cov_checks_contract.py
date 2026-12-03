@@ -1,4 +1,4 @@
-"""Coverage for ``psp_helper.contract_check`` beyond test_contract_conformance.py.
+"""Coverage for ``gridwaveforms.contract_check`` beyond test_contract_conformance.py.
 
 One test per numbered clause the validator enforces: a conformant set passes
 (for both current-first and voltage-first channel orders -- the Core must not
@@ -16,9 +16,9 @@ import pandas as pd
 import pytest
 
 from gridwaveforms import find_window_files
-from psp_helper import contract_check as cc
-from psp_helper.channel_layout import channel_indices
-from psp_helper.io.feature_meta import save_feature_metadata
+from gridwaveforms import contract_check as cc
+from gridwaveforms.channel_layout import channel_indices
+from gridwaveforms.io.feature_meta import save_feature_metadata
 
 FS = 1000.0
 W = 0.01

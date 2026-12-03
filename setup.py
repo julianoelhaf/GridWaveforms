@@ -13,7 +13,7 @@ class ContractBuildPy(build_py):
     def run(self):
         super().run()
         source = Path(__file__).resolve().parent / "contract"
-        target = Path(self.build_lib) / "psp_helper" / "contract"
+        target = Path(self.build_lib) / "gridwaveforms" / "contract"
         target.mkdir(parents=True, exist_ok=True)
         for item in source.iterdir():
             if item.is_file() and (
@@ -23,7 +23,7 @@ class ContractBuildPy(build_py):
 
     def get_outputs(self, include_bytecode=1):
         outputs = super().get_outputs(include_bytecode)
-        target = Path(self.build_lib) / "psp_helper" / "contract"
+        target = Path(self.build_lib) / "gridwaveforms" / "contract"
         return outputs + [str(item) for item in target.glob("*") if item.is_file()]
 
 

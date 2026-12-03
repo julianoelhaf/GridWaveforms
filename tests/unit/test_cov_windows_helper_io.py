@@ -16,11 +16,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.errors import CorruptEpisodeError
+from gridwaveforms.errors import CorruptEpisodeError
 
-from psp_helper.schemas.enums import EventType
-from psp_helper.schemas.events import EpisodeLabels
-from psp_helper.windows_helper import (
+from gridwaveforms.schemas.enums import EventType
+from gridwaveforms.schemas.events import EpisodeLabels
+from gridwaveforms.windows_helper import (
     _event_family_from_type,
     _fault_category_from_event,
     _get_switch_action_from_event,

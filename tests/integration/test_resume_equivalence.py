@@ -8,10 +8,10 @@ import pandas as pd
 import pytest
 from hydra import compose, initialize_config_module
 
-from psp_helper.contract_check import sidecars_for
-from psp_helper.example import build_example
+from gridwaveforms.contract_check import sidecars_for
+from gridwaveforms.example import build_example
 
-producer = import_module("psp_helper.create_windows")
+producer = import_module("gridwaveforms.create_windows")
 LABELS = "hv_double_line_90kv_labels.csv"
 
 
@@ -24,7 +24,7 @@ def source(tmp_path):
 
 def config(source, output, batch_size):
     output.mkdir(exist_ok=True)
-    with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
         cfg = compose(config_name="main-config", overrides=["dataset=protect90"])
     cfg.paths.benchmark_root = str(output)
     cfg.dataset.tmp_data_directory = str(source)

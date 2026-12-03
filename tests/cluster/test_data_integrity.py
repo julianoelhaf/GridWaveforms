@@ -1,6 +1,6 @@
 """Data-integrity checks against the REAL windowed output on the cluster.
 
-These wrap the shared psp_helper.check_windows logic (the same checks run at the
+These wrap the shared gridwaveforms.check_windows logic (the same checks run at the
 end of each windowing job). They require the cluster filesystem + real data and
 are therefore marked ``data_integrity`` and EXCLUDED from CI/push/MR by the
 pyproject ``addopts = -m "not data_integrity"`` setting.
@@ -16,7 +16,7 @@ import os
 
 import pytest
 
-from psp_helper.check_windows import check_window_set, discover_window_sets, failures
+from gridwaveforms.check_windows import check_window_set, discover_window_sets, failures
 
 pytestmark = pytest.mark.data_integrity
 

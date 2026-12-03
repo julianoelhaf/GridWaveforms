@@ -119,8 +119,7 @@ jobs:
           assert [channel["unit"] for channel in relay.channels] == ["A"] * 3 + ["V"] * 3
           assert len(windows.labels) == len(windows.x)
           PY
-              env/bin/python -m psp_helper.create_local_windows --cfg job dataset=protect90 +local_view=default
-              env/bin/python -m psp_helper.create_windows --cfg job dataset=protect90
+              env/bin/python -m gridwaveforms.create_windows --cfg job dataset=protect90
             )
           done
       - name: Run shipped tests from the verified source archive

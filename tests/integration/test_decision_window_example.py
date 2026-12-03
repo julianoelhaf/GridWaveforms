@@ -3,10 +3,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from psp_helper.channel_layout import channel_indices
-from psp_helper.contract_check import sidecars_for
-from psp_helper.example import build_example, inspect
-from psp_helper.io.feature_meta import load_feature_metadata
+from gridwaveforms.channel_layout import channel_indices
+from gridwaveforms.contract_check import sidecars_for
+from gridwaveforms.example import build_example, inspect
+from gridwaveforms.io.feature_meta import load_feature_metadata
 
 
 def test_decision_at_onset_and_after(tmp_path):

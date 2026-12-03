@@ -1,6 +1,6 @@
 """Unit tests for the multi_grid double-ended line-view preprocessor.
 
-Covers ``psp_helper.preprocessing_sim_data_multigrid``:
+Covers ``gridwaveforms.preprocessing_sim_data_multigrid``:
   * header parsing with the real regexes from ``config/dataset/mv_template_20kv.yaml``,
   * grouping of cubicle columns into complete double-ended lines (End A = lower bus),
     and every reason a line is dropped (single-ended, missing channel, foreign bus),
@@ -19,11 +19,11 @@ import pandas as pd
 import pytest
 from omegaconf import OmegaConf
 
-from psp_helper import preprocessing_sim_data_multigrid as mg
-from psp_helper.constants import TIME_OUTPUT_NAME
+from gridwaveforms import preprocessing_sim_data_multigrid as mg
+from gridwaveforms.constants import TIME_OUTPUT_NAME
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CFG_20KV = OmegaConf.load(os.path.join(REPO_ROOT, "src", "psp_helper", "conf", "dataset", "mv_template_20kv.yaml"))
+CFG_20KV = OmegaConf.load(os.path.join(REPO_ROOT, "src", "gridwaveforms", "conf", "dataset", "mv_template_20kv.yaml"))
 
 TIME_TOP = "EvemtResult"
 TIME_SUB = "b:tnow in s"

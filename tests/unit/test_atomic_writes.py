@@ -4,7 +4,7 @@ import os
 import pandas as pd
 import pytest
 
-from psp_helper.preprocessing_helper import atomic_to_pickle
+from gridwaveforms.preprocessing_helper import atomic_to_pickle
 
 
 def test_atomic_to_pickle_writes_complete_file(tmp_path):

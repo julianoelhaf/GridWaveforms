@@ -65,23 +65,45 @@ def estimate_sampling_frequency(timestamps: Any, *, sample_id: Optional[Any] = N
     return 1.0 / dt
 
 
+def resolve_crop_boundary(config: Any) -> str:
+    """Read the crop rule, including configs written before the option existed."""
+    rule = getattr(config.window_extraction, "crop_boundary", "fitted_grid")
+    if rule not in ("fitted_grid", "recorded_timestamps"):
+        raise ValueError("crop_boundary must be 'fitted_grid' or 'recorded_timestamps'.")
+    return rule
+
+
+def crop_boundary_suffix(config: Any) -> str:
+    return "_recorded_timestamps" if resolve_crop_boundary(config) == "recorded_timestamps" else ""
+
+
 def period_of_interest_rows(
-    timestamps: Any, t_event_start: float, period_of_interest: float
+    timestamps: Any, t_event_start: float, period_of_interest: float, *,
+    crop_boundary: str = "fitted_grid",
 ) -> slice:
     """
     Rows of the samples in ``[t_event_start - period_of_interest,
     t_event_start + period_of_interest]``, both edges inclusive.
 
-    The edges are placed on the sampling grid fitted to the whole time axis (origin and
+    By default the edges are placed on the sampling grid fitted to the whole time axis (origin and
     step by least squares) instead of being compared with single stored time stamps. A
     float test like ``t >= t_event_start - period_of_interest`` drops a sample that lies
     exactly on an edge whenever the subtraction or the stored stamp rounds the wrong way
     (9 of 60 event times on the 6.4 kHz grid in a test), which shifts that episode's
     window grid by one sample against the event.
 
+    With recorded_timestamps, both edges are compared directly against the stored
+    timestamps, with no rounding or tolerance.
+
     The axis must already have passed :func:`check_sampling_frequency`.
     """
     t = np.asarray(timestamps, dtype=np.float64)
+    if crop_boundary == "recorded_timestamps":
+        first = int(t.searchsorted(t_event_start - period_of_interest, side="left"))
+        stop = int(t.searchsorted(t_event_start + period_of_interest, side="right"))
+        return slice(first, stop)
+    if crop_boundary != "fitted_grid":
+        raise ValueError(f"Unknown crop_boundary: {crop_boundary!r}")
     n = t.size
     if n < 2:
         inside = n == 1 and abs(t[0] - t_event_start) <= period_of_interest

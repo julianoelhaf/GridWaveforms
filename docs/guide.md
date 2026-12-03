@@ -29,6 +29,16 @@ python -m gridwaveforms.create_windows dataset=protect90 \
 
 Create the workspace directory before running. For the legacy semicolon replica, supply the two overrides `"dataset.seperator=';'"` and `dataset.index_col=rep_id`. The spelling `seperator` is part of the historical configuration interface. Keep dataset version, split, topology, measurement view, onset definition, duration and stride with each study. The [format specification](../contract/SPEC.md) defines the files. The [public dataset guide](https://github.com/julianoelhaf/protect90-dataset) documents acquisition and attribution.
 
+### Reproduce a recorded-timestamp crop
+
+The default `window_extraction.crop_boundary=fitted_grid` places the crop edges
+on the fitted sampling grid. Set `window_extraction.crop_boundary=recorded_timestamps`
+when reproducing a study that compared the original sample timestamps directly
+against both inclusive crop edges. This comparison uses no tolerance. The option
+applies to both materialized windows and episode stores. Their output filenames
+include the selected rule when using recorded timestamps, so both versions can
+be kept in the same workspace. Use the same setting when creating a relay export.
+
 ## Write one waveform per relay
 
 Run the two-terminal tutorial above first. Use the same workspace, window length and stride to select its global partition. The PROTECT-90 preset expects eight relays on a full recording. The tutorial contains two. For a partition with an unknown number of complete six-channel terminals, set `local_view.expected_num_relays=null` to infer the count.

@@ -38,7 +38,11 @@ from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.create_windows import FEATURE_GROUP_PATTERNS
 from gridwaveforms.io.registry import get_loader_for_config
 from gridwaveforms.provenance import producer_block
-from gridwaveforms.timebase import check_sampling_frequency, period_of_interest_rows
+from gridwaveforms.timebase import (
+    check_sampling_frequency,
+    period_of_interest_rows,
+    resolve_crop_boundary,
+)
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.windows.episode_store import (
     EpisodeStoreWriter,
@@ -91,7 +95,9 @@ def _period_of_interest_slice(
         config.dataset.sampling_frequency,
         sample_id=getattr(labels_series, "name", None),
     )
-    rows = period_of_interest_rows(times.to_numpy(), t_event_start, poi)
+    rows = period_of_interest_rows(
+        times.to_numpy(), t_event_start, poi, crop_boundary=resolve_crop_boundary(config)
+    )
     filtered = dataframe.iloc[rows].reset_index(drop=True)
 
     signal = filtered.drop(columns=[TIME_OUTPUT_NAME]).to_numpy(dtype=np.float32)

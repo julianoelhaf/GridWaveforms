@@ -133,3 +133,62 @@ def test_loading_with_another_window_length_raises(tmp_path):
 def test_missing_metadata_only_warns(tmp_path, caplog):
     _check_against_feature_metadata(str(tmp_path / "X_none.raw"), (1, 2, 3))
     assert "shape cannot be checked" in caplog.text
+
+
+@pytest.mark.parametrize("event", [0.5, np.nextafter(0.5, 1.0), np.nextafter(0.5, 0.0)])
+def test_recorded_crop_uses_exact_inclusive_edges(event):
+    from gridwaveforms.timebase import period_of_interest_rows
+
+    timestamps = np.arange(9) / 8
+    rows = period_of_interest_rows(timestamps, event, 0.25, crop_boundary="recorded_timestamps")
+    inclusive = (timestamps >= event - 0.25) & (timestamps <= event + 0.25)
+    np.testing.assert_array_equal(timestamps[rows], timestamps[inclusive])
+
+
+def test_recorded_crop_matches_episode_store_and_has_distinct_paths(tmp_path):
+    from gridwaveforms.windows.episode_store import episode_store_paths
+    from gridwaveforms.windows.manifest import build_config_fingerprint, manifest_matches_config
+    from gridwaveforms.windows_helper import generate_paths, get_window_file_paths
+
+    config = _cfg(6400)
+    config.dataset.dataset_directory = str(tmp_path)
+    config.dataset.topology = "test"
+    config.window_extraction.windows_local_dir = "windows"
+    config.window_extraction.alignment = "interval_start"
+    episode = _episode(6400)
+    episode[TIME_OUTPUT_NAME] = episode[TIME_OUTPUT_NAME].round(6)
+    labels = pd.Series({"events/event_start": 0.316250002340377}, name=5309)
+
+    default_paths = (
+        generate_paths(config, create_directory=False),
+        get_window_file_paths(config, 0),
+        episode_store_paths(config),
+    )
+    fingerprint = build_config_fingerprint(config)
+    config.window_extraction.crop_boundary = "fitted_grid"
+    assert fingerprint == build_config_fingerprint(config)
+    default = create_sliding_windows(episode, labels, config)
+    assert default[0][TIME_OUTPUT_NAME].iat[0] == 0.23625
+
+    config.window_extraction.crop_boundary = "recorded_timestamps"
+    assert not manifest_matches_config(
+        {"status": "complete", "config_fingerprint": fingerprint}, config=config
+    )
+    assert build_config_fingerprint(config)["crop_boundary"] == "recorded_timestamps"
+    new_paths = (
+        generate_paths(config, create_directory=False),
+        get_window_file_paths(config, 0),
+        episode_store_paths(config),
+    )
+    assert all(recorded != default for recorded, default in zip(new_paths, default_paths))
+    recorded = create_sliding_windows(episode, labels, config)
+    signal, times = _period_of_interest_slice(episode, labels, config)
+    assert recorded[0][TIME_OUTPUT_NAME].iat[0] == 0.236406
+    for i, window in enumerate(recorded):
+        start = i * 32
+        np.testing.assert_array_equal(window[TIME_OUTPUT_NAME], times[start:start + 128])
+        np.testing.assert_array_equal(window["F0"], signal[start:start + 128, 0])
+
+    config.window_extraction.crop_boundary = "typo"
+    with pytest.raises(ValueError, match="crop_boundary must be"):
+        create_sliding_windows(episode, labels, config)

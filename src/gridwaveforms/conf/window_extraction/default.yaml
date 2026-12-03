@@ -10,3 +10,4 @@ window_cycles: null
 step_cycles: null
 nominal_frequency_hz: null  # overrides dataset.frequency for cycle requests
 alignment: null  # seconds: legacy; cycle-based: interval_start
+crop_boundary: fitted_grid

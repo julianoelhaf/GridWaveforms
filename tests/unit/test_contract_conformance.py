@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import contract_check as cc
-from psp_helper.io.feature_meta import build_channels_descriptor, save_feature_metadata
-from psp_helper.schemas.enums import (
+from gridwaveforms import contract_check as cc
+from gridwaveforms.io.feature_meta import build_channels_descriptor, save_feature_metadata
+from gridwaveforms.schemas.enums import (
     EventFamily,
     EventType,
     FaultCategory,

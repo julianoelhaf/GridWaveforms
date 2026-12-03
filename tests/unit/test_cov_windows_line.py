@@ -18,11 +18,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import check_line_windows as clw
-from psp_helper import create_line_windows as clwin
-from psp_helper.constants import TIME_OUTPUT_NAME
-from psp_helper.preprocessing_sim_data_multigrid import GENERIC_LINE_CHANNELS
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms import check_line_windows as clw
+from gridwaveforms import create_line_windows as clwin
+from gridwaveforms.constants import TIME_OUTPUT_NAME
+from gridwaveforms.preprocessing_sim_data_multigrid import GENERIC_LINE_CHANNELS
+from gridwaveforms.windows_helper import generate_paths
 
 FS = 6400
 T_ONSET = (3200 + 0.5) / FS

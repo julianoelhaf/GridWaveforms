@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import create_windows
+from gridwaveforms import create_windows
 
 
 # ---------------------------------------------------------------------
@@ -377,12 +377,12 @@ def test_resume_repairs_inconsistent_cycle_timing(tmp_path, damage):
     """A valid waveform hash also needs a sidecar describing its decision grid."""
     from hydra import compose, initialize_config_module
     from gridwaveforms import open_windows
-    from psp_helper.example import write_example_episode
-    from psp_helper.windows_helper import generate_paths
+    from gridwaveforms.example import write_example_episode
+    from gridwaveforms.windows_helper import generate_paths
 
     source = tmp_path / "input"
     write_example_episode(source)
-    with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
         config = compose(config_name="main-config", overrides=[
             "dataset=protect90", "window_extraction=half_cycle",
         ])

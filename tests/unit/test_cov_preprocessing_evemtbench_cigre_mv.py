@@ -1,6 +1,6 @@
 """Unit tests for the EvEMTBench CigreMV (20 kV) preprocessing variant.
 
-Covers ``psp_helper.preprocessing_evemtbench_cigre_mv``: path helpers, file
+Covers ``gridwaveforms.preprocessing_evemtbench_cigre_mv``: path helpers, file
 naming, top/sub header parsing, standardization (with numeric coercion),
 single-file processing and the sequential driver + tar.
 
@@ -17,12 +17,12 @@ import pandas as pd
 import pytest
 from omegaconf import OmegaConf
 
-from psp_helper import preprocessing_evemtbench_cigre_mv as cg
-from psp_helper.constants import TIME_OUTPUT_NAME
+from gridwaveforms import preprocessing_evemtbench_cigre_mv as cg
+from gridwaveforms.constants import TIME_OUTPUT_NAME
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CFG_CIGRE = OmegaConf.load(
-    os.path.join(REPO_ROOT, "src", "psp_helper", "conf", "dataset", "mv_cigre_distribution_20kv.yaml")
+    os.path.join(REPO_ROOT, "src", "gridwaveforms", "conf", "dataset", "mv_cigre_distribution_20kv.yaml")
 )
 FEEDER_RE = re.compile(str(CFG_CIGRE.feeder_regex))
 SUB_RE = re.compile(str(CFG_CIGRE.sub_regex))

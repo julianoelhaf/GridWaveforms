@@ -1,4 +1,4 @@
-"""Tests for ``psp_helper.cli.validate_store_training`` (needs PyTorch).
+"""Tests for ``gridwaveforms.cli.validate_store_training`` (needs PyTorch).
 
 The tool loads one dataset from two storage formats, checks they agree, trains a toy
 model on each and compares. Here the two loads are stubbed with small in-memory
@@ -18,7 +18,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from psp_helper.cli import validate_store_training as vst  # noqa: E402
+from gridwaveforms.cli import validate_store_training as vst  # noqa: E402
 
 N, L, C = 32, 24, 3
 TARGET = "y_fault_present"

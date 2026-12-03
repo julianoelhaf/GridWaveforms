@@ -1,4 +1,4 @@
-"""Coverage for the public API (``psp_helper.api``).
+"""Coverage for the public API (``gridwaveforms.api``).
 
 Source resolution is tested as a decision table (explicit argument, config
 default, ``auto`` with and without a store, unknown value). The loaders are
@@ -17,12 +17,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import api
-from psp_helper.create_episode_store import _flatten_labels
-from psp_helper.io.feature_meta import save_feature_metadata
-from psp_helper.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
-from psp_helper.schemas.events import EpisodeLabels
-from psp_helper.windows.episode_store import (
+from gridwaveforms import api
+from gridwaveforms.create_episode_store import _flatten_labels
+from gridwaveforms.io.feature_meta import save_feature_metadata
+from gridwaveforms.schemas.enums import EventFamily, EventType, FaultCategory, PhaseTag
+from gridwaveforms.schemas.events import EpisodeLabels
+from gridwaveforms.windows.episode_store import (
     EpisodeStore,
     EpisodeWindowArray,
     derive_window_labels,
@@ -30,7 +30,7 @@ from psp_helper.windows.episode_store import (
     grid_params_from_config,
     write_episode_store,
 )
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.windows_helper import generate_paths
 
 FS = 1000
 W = 0.01
@@ -147,7 +147,7 @@ def both(tmp_path):
 )
 def test_resolve_source_decision_table(tmp_path, monkeypatch, arg, cfg_default,
                                        store_exists, expected):
-    import psp_helper.windows.episode_store as es
+    import gridwaveforms.windows.episode_store as es
 
     monkeypatch.setattr(es, "episode_store_exists", lambda cfg: store_exists)
     cfg = _config(tmp_path, window_source=cfg_default)
@@ -168,7 +168,7 @@ def test_explicit_materialized_reads_without_episode_store_configuration(both):
 
 
 def test_unused_store_is_announced(both, caplog):
-    with caplog.at_level(logging.INFO, logger="psp_helper.api"):
+    with caplog.at_level(logging.INFO, logger="gridwaveforms.api"):
         assert api._resolve_source(both, None) == "materialized"
     assert "episode store exists for this config but is not being used" in caplog.text
 

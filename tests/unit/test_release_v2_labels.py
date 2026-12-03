@@ -18,8 +18,8 @@ import pytest
 from hydra import compose, initialize_config_dir
 from hydra.core.global_hydra import GlobalHydra
 
-from psp_helper.create_line_windows import load_labels_indexed
-from psp_helper.io.registry import get_loader_for_config
+from gridwaveforms.create_line_windows import load_labels_indexed
+from gridwaveforms.io.registry import get_loader_for_config
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -43,7 +43,7 @@ def _write_release_labels(path: Path) -> None:
 def _compose(dataset: str, root: Path, extra: tuple[str, ...] = ()):
     GlobalHydra.instance().clear()
     try:
-        with initialize_config_dir(config_dir=str(_REPO / "src" / "psp_helper" / "conf"), version_base=None):
+        with initialize_config_dir(config_dir=str(_REPO / "src" / "gridwaveforms" / "conf"), version_base=None):
             return compose(
                 config_name="main-config.yaml",
                 overrides=[

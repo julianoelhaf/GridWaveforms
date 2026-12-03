@@ -14,16 +14,16 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from psp_helper.contract_check import contract_version, find_window_files, sidecars_for
-from psp_helper.io.feature_meta import (
+from gridwaveforms.contract_check import contract_version, find_window_files, sidecars_for
+from gridwaveforms.io.feature_meta import (
     BUNDLED_CHANNEL_PROFILES,
     build_channels_descriptor,
     load_feature_metadata,
 )
-from psp_helper.local_view import build_local_view_layout
-from psp_helper.io.window_timing import read_partition_timing
-from psp_helper.windows import local_view
-from psp_helper.windows.manifest import feature_hash_from_meta, load_manifest
+from gridwaveforms.local_view import build_local_view_layout
+from gridwaveforms.io.window_timing import read_partition_timing
+from gridwaveforms.windows import local_view
+from gridwaveforms.windows.manifest import feature_hash_from_meta, load_manifest
 
 Order = Literal["current-first", "voltage-first"]
 

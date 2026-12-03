@@ -8,11 +8,11 @@ import pandas as pd
 import pytest
 
 from gridwaveforms import load_windowed_dataset, open_windows
-from psp_helper.create_episode_store import create_episode_store
-from psp_helper.create_windows import create_windows
-from psp_helper.example import write_example_episode
-from psp_helper.windows.episode_store import derived_labels_path
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.create_episode_store import create_episode_store
+from gridwaveforms.create_windows import create_windows
+from gridwaveforms.example import write_example_episode
+from gridwaveforms.windows.episode_store import derived_labels_path
+from gridwaveforms.windows_helper import generate_paths
 
 
 @pytest.mark.parametrize("onset", [0.125, 0.125 + 0.5 / 6400])
@@ -21,7 +21,7 @@ def test_cycle_geometry_and_labels_match_across_backends(tmp_path, onset):
     write_example_episode(source)
     annotations = source / "hv_double_line_90kv_labels.csv"
     pd.read_csv(annotations).assign(t_evnt_start=onset).to_csv(annotations, index=False)
-    with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
         cfg = compose(config_name="main-config", overrides=[
             "dataset=protect90",
             "window_extraction=half_cycle",

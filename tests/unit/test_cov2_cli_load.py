@@ -1,5 +1,5 @@
-"""Tests for the two loading CLIs, ``psp_helper.cli.load_windows`` and
-``psp_helper.cli.load_local_windows``.
+"""Tests for the two loading CLIs, ``gridwaveforms.cli.load_windows`` and
+``gridwaveforms.cli.load_local_windows``.
 
 Both are thin Hydra wrappers around the public API; the API itself is covered in
 ``test_cov_api.py``. Here the API call is replaced by a stub so the tests check what
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from psp_helper.cli import load_local_windows, load_windows
+from gridwaveforms.cli import load_local_windows, load_windows
 
 CFG = SimpleNamespace(dataset=SimpleNamespace(topology="t"))
 

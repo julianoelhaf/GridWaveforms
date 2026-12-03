@@ -1,4 +1,4 @@
-"""Additional tests for ``LocalViewWindowLoader`` (``psp_helper.windows.local_loader``).
+"""Additional tests for ``LocalViewWindowLoader`` (``gridwaveforms.windows.local_loader``).
 
 Complements ``test_local_loader.py``: the loader's input validation on the injected
 global view, the feature-name source it falls back to, the DEBUG-only mapping
@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import psp_helper.windows.local_loader as ll_module
-from psp_helper.windows.local_loader import LocalViewWindowLoader
+import gridwaveforms.windows.local_loader as ll_module
+from gridwaveforms.windows.local_loader import LocalViewWindowLoader
 
 N, L, R, C = 3, 4, 2, 6
 FEATURE_NAMES = [

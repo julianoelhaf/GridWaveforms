@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from psp_helper.schemas.enums import EventFamily, EventType, PhaseTag, WindowStatus
-from psp_helper.schemas.events import EpisodeLabels
-from psp_helper.windows_helper import (
+from gridwaveforms.schemas.enums import EventFamily, EventType, PhaseTag, WindowStatus
+from gridwaveforms.schemas.events import EpisodeLabels
+from gridwaveforms.windows_helper import (
     _assign_window_label,
     _event_family_from_type,
     _event_type_from_str,
@@ -105,7 +105,7 @@ def test_fault_and_switching_families_unchanged(mock_config):
 # (because status keys off family) y_fault_present == 0. These tests pin the fix and a
 # general guard so no flt_* event can ever silently fall through again.
 
-from psp_helper.windows_helper import (  # noqa: E402
+from gridwaveforms.windows_helper import (  # noqa: E402
     _fault_category_from_event,
     _is_grounded_from_event_type,
 )

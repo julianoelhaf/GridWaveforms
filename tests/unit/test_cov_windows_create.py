@@ -1,4 +1,4 @@
-"""Coverage tests for psp_helper.create_windows using the real windowing + labelling path.
+"""Coverage tests for gridwaveforms.create_windows using the real windowing + labelling path.
 
 Synthetic 6.4 kHz episodes (1 s, t_k = k/6400) go through extract_windows_from_dataframe,
 extract_and_label_windows and the full create_windows pipeline (pickles -> batches ->
@@ -21,9 +21,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import create_windows as cw
-from psp_helper.constants import TIME_OUTPUT_NAME
-from psp_helper.windows_helper import generate_paths, get_window_file_paths
+from gridwaveforms import create_windows as cw
+from gridwaveforms.constants import TIME_OUTPUT_NAME
+from gridwaveforms.windows_helper import generate_paths, get_window_file_paths
 
 FS = 6400
 T_ONSET = (3200 + 0.5) / FS
@@ -474,7 +474,7 @@ def test_windowing_version_bump_recomputes(tmp_path, pipeline, monkeypatch):
     cfg = _cfg(tmp_path)
     _write_pickles(cfg)
     _run(cfg)
-    monkeypatch.setattr("psp_helper.windows.manifest.WINDOWING_VERSION", 99)
+    monkeypatch.setattr("gridwaveforms.windows.manifest.WINDOWING_VERSION", 99)
     _run(cfg)
     assert pipeline["combine"] == 2
     assert _manifest(cfg)["config_fingerprint"]["windowing_version"] == 99

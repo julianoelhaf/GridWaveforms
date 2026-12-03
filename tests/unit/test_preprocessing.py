@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from psp_helper import preprocessing
+from gridwaveforms import preprocessing
 
 
 def test_get_preprocessor_exact_match_protect90():

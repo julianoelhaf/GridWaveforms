@@ -40,8 +40,8 @@ def test_wheel_contains_contract(tmp_path):
         ],
         check=True,
     )
-    source_presets = root / "src" / "psp_helper" / "conf"
-    packaged_presets = target / "psp_helper" / "conf"
+    source_presets = root / "src" / "gridwaveforms" / "conf"
+    packaged_presets = target / "gridwaveforms" / "conf"
     for preset in source_presets.rglob("*.yaml"):
         assert (packaged_presets / preset.relative_to(source_presets)).read_bytes() == preset.read_bytes()
     assert (packaged_presets / "local_view" / "default.yaml").is_file()
@@ -57,8 +57,8 @@ import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from importlib.metadata import version
-from psp_helper.contract_check import contract_dir, load_contract, contract_version
-from psp_helper.provenance import producer_block
+from gridwaveforms.contract_check import contract_dir, load_contract, contract_version
+from gridwaveforms.provenance import producer_block
 producer = producer_block()
 assert producer["package"] == "gridwaveforms"
 assert producer["package_version"] == version("gridwaveforms")

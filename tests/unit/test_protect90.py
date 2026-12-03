@@ -13,17 +13,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from psp_helper.create_windows import FEATURE_GROUP_PATTERNS
-from psp_helper.io.pf_loader_protect90 import PFLoaderProtect90
-from psp_helper.schemas.enums import EventType, FaultCategory, PhaseTag
-from psp_helper.windows_helper import (
+from gridwaveforms.create_windows import FEATURE_GROUP_PATTERNS
+from gridwaveforms.io.pf_loader_protect90 import PFLoaderProtect90
+from gridwaveforms.schemas.enums import EventType, FaultCategory, PhaseTag
+from gridwaveforms.windows_helper import (
     _event_type_from_str,
     _phases_from_select,
     build_feature_groups,
 )
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CONFIG_DIR = os.path.join(REPO_ROOT, "src", "psp_helper", "conf")
+CONFIG_DIR = os.path.join(REPO_ROOT, "src", "gridwaveforms", "conf")
 
 
 def _cfg_90kv():

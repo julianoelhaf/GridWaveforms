@@ -1,4 +1,4 @@
-"""Coverage for ``psp_helper.check_windows`` -- the end-of-job integrity gate.
+"""Coverage for ``gridwaveforms.check_windows`` -- the end-of-job integrity gate.
 
 Every invariant is exercised in both directions: a synthetic, conformant window
 set must pass cleanly, and each specific defect (empty y, dirty no_event
@@ -18,9 +18,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from psp_helper import check_windows as cw
-from psp_helper import contract_check as cc
-from psp_helper.io.feature_meta import save_feature_metadata
+from gridwaveforms import check_windows as cw
+from gridwaveforms import contract_check as cc
+from gridwaveforms.io.feature_meta import save_feature_metadata
 
 # --------------------------------------------------------------------------- #
 # Synthetic window-set builder (mirrors test_contract_conformance._make_window_set,
@@ -386,7 +386,7 @@ def test_many_contract_violations_are_truncated_in_detail(tmp_path):
 
 def test_contract_check_skipped_when_deps_unavailable(tmp_path, monkeypatch):
     x, y = _make_set(tmp_path)
-    monkeypatch.setitem(sys.modules, "psp_helper.contract_check", None)
+    monkeypatch.setitem(sys.modules, "gridwaveforms.contract_check", None)
     r = _by_name(cw.check_window_set(str(y), str(x)))["contract_conformance"]
     assert r.ok and r.skipped
     assert "contract deps unavailable" in r.detail

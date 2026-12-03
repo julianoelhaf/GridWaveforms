@@ -1,9 +1,9 @@
-"""Dispatch table checks for ``psp_helper.preprocessing`` (topology -> pipeline)."""
+"""Dispatch table checks for ``gridwaveforms.preprocessing`` (topology -> pipeline)."""
 
 import pytest
 
-from psp_helper import preprocessing
-from psp_helper.families import DatasetFamily, dataset_family
+from gridwaveforms import preprocessing
+from gridwaveforms.families import DatasetFamily, dataset_family
 
 
 @pytest.mark.parametrize(

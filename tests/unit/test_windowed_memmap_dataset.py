@@ -5,12 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-# psp_helper.data requires torch, which is an optional extra (pip install -e ".[ml]").
+# gridwaveforms.data requires torch, which is an optional extra (pip install -e ".[ml]").
 # Skip rather than error in envs built for the windowing pipeline only.
 torch = pytest.importorskip("torch")
 
-from psp_helper.data.windowed_memmap_dataset import WindowedMemmapDataset
-from psp_helper.windows.local_view import LocalViewArray
+from gridwaveforms.data.windowed_memmap_dataset import WindowedMemmapDataset
+from gridwaveforms.windows.local_view import LocalViewArray
 
 
 N, L, F = 8, 5, 12
@@ -236,7 +236,7 @@ def test_dataset_over_episode_window_array(tmp_path):
     why EpisodeWindowArray mimics the ndarray surface instead of introducing its
     own Dataset type.
     """
-    from psp_helper.windows.episode_store import (
+    from gridwaveforms.windows.episode_store import (
         EpisodeStore,
         EpisodeWindowArray,
         GridParams,
@@ -294,7 +294,7 @@ def test_channels_first_is_contiguous_and_decoupled(X_memmap, y):
     The channels_first window must be C-contiguous AND a real copy.
 
     Guards the two wrong implementations measured in
-    `psp_helper.cli.bench_window_copy`:
+    `gridwaveforms.cli.bench_window_copy`:
       * `ascontiguousarray(row.T)` can return the read-only memmap view when the
         transposed input is already flagged contiguous, so writes would fault.
       * `.T.astype(f32)` defaults to order="K" and returns an F-ordered array --

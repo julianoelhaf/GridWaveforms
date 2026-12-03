@@ -1,6 +1,8 @@
 # Software changes
 
-## Unreleased
+## 0.3.0rc6
+
+* The implementation, Hydra configurations and installed contract now live under the public `gridwaveforms` namespace.
 
 * Choose waveform lookback and decision cadence independently in nominal cycles or seconds. New partitions record the requested timing, sample counts, and extraction-grid alignment for inspection with `open_windows`.
 

@@ -1,6 +1,6 @@
 """Unit tests for the shared validation / naming / tar helpers.
 
-Covers the parts of ``psp_helper.preprocessing_helper`` not exercised by
+Covers the parts of ``gridwaveforms.preprocessing_helper`` not exercised by
 ``test_preprocessing_helper.py``: timestamp validation, measurement-header
 validation, the combined ``validate_dataframe``, string cleaners,
 ``make_output_name`` and the remaining ``create_tar_archive`` branches.
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from psp_helper.preprocessing_helper import (
+from gridwaveforms.preprocessing_helper import (
     ValidationResult,
     clean,
     create_tar_archive,

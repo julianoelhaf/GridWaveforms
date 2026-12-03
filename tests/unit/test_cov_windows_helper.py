@@ -21,9 +21,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.constants import DEFAULT_STRIDE, TIME_OUTPUT_NAME
-from psp_helper.errors import SamplingRateMismatchError
-from psp_helper.schemas.enums import (
+from gridwaveforms.constants import DEFAULT_STRIDE, TIME_OUTPUT_NAME
+from gridwaveforms.errors import SamplingRateMismatchError
+from gridwaveforms.schemas.enums import (
     EventFamily,
     EventType,
     FaultCategory,
@@ -31,8 +31,8 @@ from psp_helper.schemas.enums import (
     SwitchCategory,
     WindowStatus,
 )
-from psp_helper.schemas.events import EpisodeLabels
-from psp_helper.windows_helper import (
+from gridwaveforms.schemas.events import EpisodeLabels
+from gridwaveforms.windows_helper import (
     EPSILON_FROM_SAMPLING_FREQ,
     LABEL_COLS_BY_TOPOLOGY,
     LabelColumns,

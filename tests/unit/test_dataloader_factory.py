@@ -5,12 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-# psp_helper.data requires torch, which is an optional extra (pip install -e ".[ml]").
+# gridwaveforms.data requires torch, which is an optional extra (pip install -e ".[ml]").
 # Skip rather than error in envs built for the windowing pipeline only.
 torch = pytest.importorskip("torch")
 
-from psp_helper.data.dataloader import default_num_workers, make_dataloader
-from psp_helper.data.windowed_memmap_dataset import WindowedMemmapDataset
+from gridwaveforms.data.dataloader import default_num_workers, make_dataloader
+from gridwaveforms.data.windowed_memmap_dataset import WindowedMemmapDataset
 
 
 N, L, F = 8, 5, 12
@@ -55,12 +55,12 @@ def test_zero_workers_warns(dataset, caplog):
     """
     Attach caplog's handler to the module logger directly.
 
-    psp_helper.utils.logging.get_logger sets ``propagate = False``, so records
+    gridwaveforms.utils.logging.get_logger sets ``propagate = False``, so records
     never reach the root logger where caplog installs its handler by default.
     Relying on that would make the assertion depend on logging plumbing rather
     than on behaviour.
     """
-    from psp_helper.data import dataloader as dl_mod
+    from gridwaveforms.data import dataloader as dl_mod
 
     dl_mod.logger.addHandler(caplog.handler)
     try:

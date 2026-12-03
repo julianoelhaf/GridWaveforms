@@ -1,6 +1,6 @@
 import pytest
 import re
-from psp_helper import constants
+from gridwaveforms import constants
 
 
 def test_indices_are_integers():

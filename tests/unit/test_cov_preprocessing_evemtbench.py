@@ -1,6 +1,6 @@
 """Unit tests for the shared EvEMTBench (PowerFactory/PODES, Isec/Usec) pipeline.
 
-Covers ``psp_helper.preprocessing_evemtbench``: raw-layout path resolution,
+Covers ``gridwaveforms.preprocessing_evemtbench``: raw-layout path resolution,
 element-name -> canonical-type parsing, subheader parsing, column
 standardization, single-file processing and the sequential/shard driver.
 
@@ -18,12 +18,12 @@ import pandas as pd
 import pytest
 from omegaconf import OmegaConf
 
-from psp_helper import preprocessing_evemtbench as ev
-from psp_helper.constants import TIME_OUTPUT_NAME
+from gridwaveforms import preprocessing_evemtbench as ev
+from gridwaveforms.constants import TIME_OUTPUT_NAME
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CFG_IEEE39 = OmegaConf.load(
-    os.path.join(REPO_ROOT, "src", "psp_helper", "conf", "dataset", "ehv_ieee39_transmission_345kv.yaml")
+    os.path.join(REPO_ROOT, "src", "gridwaveforms", "conf", "dataset", "ehv_ieee39_transmission_345kv.yaml")
 )
 FEEDER_RE = re.compile(str(CFG_IEEE39.feeder_regex))
 SUB_RE = re.compile(str(CFG_IEEE39.sub_regex))
@@ -99,7 +99,7 @@ def mi_df(cols, rows):
 
 @pytest.fixture
 def warnings_caplog(caplog, monkeypatch):
-    # psp_helper loggers do not propagate; let caplog see them for this test
+    # gridwaveforms loggers do not propagate; let caplog see them for this test
     monkeypatch.setattr(ev.logger, "propagate", True)
     caplog.set_level(logging.WARNING, logger=ev.logger.name)
     return caplog
@@ -510,9 +510,9 @@ def test_process_files_sequentially_skips_existing_outputs(tmp_path, monkeypatch
 
 # ------------------------------------------- downstream naming compatibility
 def test_external_grid_columns_are_recognised_downstream():
-    from psp_helper.create_windows import FEATURE_GROUP_PATTERNS
-    from psp_helper.io.feature_meta import build_channels_descriptor
-    from psp_helper.windows_helper import build_feature_groups
+    from gridwaveforms.create_windows import FEATURE_GROUP_PATTERNS
+    from gridwaveforms.io.feature_meta import build_channels_descriptor
+    from gridwaveforms.windows_helper import build_feature_groups
 
     cols = [("EvemtResult", "b:tnow in s")] + [
         ("Cub_1\\pex_MainBus1_ExtGrid1", s) for s in SUBS

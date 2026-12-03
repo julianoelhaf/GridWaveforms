@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import os
 
-from psp_helper.io.pf_loader_protect90 import PFLoaderProtect90
+from gridwaveforms.io.pf_loader_protect90 import PFLoaderProtect90
 
 
 @pytest.fixture

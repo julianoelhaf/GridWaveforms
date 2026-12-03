@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from psp_helper.windows.manifest import (
+from gridwaveforms.windows.manifest import (
     build_windows_manifest,
     get_manifest_paths,
     load_manifest,

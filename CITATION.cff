@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Cite this software version and the dataset release used in your experiment."
 title: "GridWaveforms"
 type: software
-version: 0.3.0rc5
+version: 0.3.0rc6
 license: BSD-3-Clause
 authors:
   - family-names: Oelhaf

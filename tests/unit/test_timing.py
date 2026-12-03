@@ -4,14 +4,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from psp_helper.create_windows import batch_cache_key
-from psp_helper.timing import resolve_timing
-from psp_helper.windows.manifest import (
+from gridwaveforms.create_windows import batch_cache_key
+from gridwaveforms.timing import resolve_timing
+from gridwaveforms.windows.manifest import (
     build_config_fingerprint,
     fingerprint_key,
     manifest_matches_config,
 )
-from psp_helper.windows_helper import generate_paths, get_window_file_paths
+from gridwaveforms.windows_helper import generate_paths, get_window_file_paths
 
 
 def config(tmp_path, **options):

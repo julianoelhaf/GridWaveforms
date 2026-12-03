@@ -44,7 +44,7 @@ def check(root: Path) -> None:
         index=[1],
     ).to_csv(folder / "settings_clean.csv")
 
-    with initialize_config_module(config_module="psp_helper.conf", version_base=None):
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
         cfg = compose(
             config_name="main-config",
             overrides=[

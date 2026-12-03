@@ -1,4 +1,4 @@
-"""Additional tests for ``psp_helper.window_report``.
+"""Additional tests for ``gridwaveforms.window_report``.
 
 Complements ``test_window_report.py``: the shape taken from the feature metadata
 (rather than the file-size fallback), inconsistency reporting, label tables that lack
@@ -17,9 +17,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper import window_report as wr
-from psp_helper.io.feature_meta import save_feature_metadata
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms import window_report as wr
+from gridwaveforms.io.feature_meta import save_feature_metadata
+from gridwaveforms.windows_helper import generate_paths
 
 FS = 9600
 WL = 0.02
@@ -196,5 +196,5 @@ def test_module_entry_point_dispatches_overall_mode(tmp_path, monkeypatch, capsy
     with warnings.catch_warnings():
         # runpy warns that the module is already imported; that is expected here
         warnings.simplefilter("ignore", RuntimeWarning)
-        runpy.run_module("psp_helper.window_report", run_name="__main__")
+        runpy.run_module("gridwaveforms.window_report", run_name="__main__")
     assert capsys.readouterr().out.strip() == str(tmp_path / "overall_window_report.md")

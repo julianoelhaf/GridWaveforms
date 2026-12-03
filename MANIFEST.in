@@ -8,5 +8,5 @@ recursive-include docs *.md
 include docs/images/decision-window.png
 include docs/images/gridwaveforms-*.svg
 recursive-include tools *.py
-recursive-include src/psp_helper/conf *.yaml
+recursive-include src/gridwaveforms/conf *.yaml
 recursive-include tests *.py

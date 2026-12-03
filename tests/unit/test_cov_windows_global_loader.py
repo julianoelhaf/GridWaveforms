@@ -1,4 +1,4 @@
-"""Coverage tests for psp_helper.windows.global_loader.GlobalWindowLoader.
+"""Coverage tests for gridwaveforms.windows.global_loader.GlobalWindowLoader.
 
 A tiny window set (X raw memmap + meta.json + y parquet) is written to the location that
 generate_paths() resolves for the config. Window length L is derived from W * fs
@@ -13,9 +13,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from psp_helper.io.feature_meta import save_feature_metadata
-from psp_helper.windows.global_loader import GlobalWindowLoader
-from psp_helper.windows_helper import generate_paths
+from gridwaveforms.io.feature_meta import save_feature_metadata
+from gridwaveforms.windows.global_loader import GlobalWindowLoader
+from gridwaveforms.windows_helper import generate_paths
 
 FEATURES = [f"Bus_1_Line_1-2A_{q}_L{p}_{u}" for q, u in (("Isec", "A"), ("Usec", "V")) for p in (1, 2, 3)]
 

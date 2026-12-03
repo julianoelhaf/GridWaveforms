@@ -45,6 +45,8 @@ from gridwaveforms.windows.manifest import (
     feature_hash_from_meta,
 )
 
+__all__ = ["create_windows"]
+
 logger = get_logger(__name__)
 
 

@@ -14,6 +14,9 @@ from gridwaveforms.io.feature_meta import load_feature_metadata
 from gridwaveforms.windows_helper import generate_paths
 
 
+__all__ = ["build_example", "inspect", "main"]
+
+
 def write_example_episode(directory: Path) -> None:
     """Write the sampled two-terminal recording and its onset annotation."""
     directory = directory.resolve()

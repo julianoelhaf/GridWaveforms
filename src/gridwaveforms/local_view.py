@@ -17,6 +17,14 @@ import pandas as pd
 from gridwaveforms.io.feature_meta import BUNDLED_CHANNEL_PROFILES
 from gridwaveforms.utils.logging import get_logger
 
+__all__ = [
+    "DEFAULT_CHANNEL_ORDER",
+    "LocalViewLayout",
+    "build_local_view_layout",
+    "convert_block_to_local",
+    "expand_labels_to_local",
+]
+
 logger = get_logger(__name__)
 
 # Default canonical local channel order (voltages first, then currents).

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=70.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -41,7 +41,7 @@ contract = ["jsonschema>=4.18"]
 # ALWAYS required it, while nothing declared it until now.
 ml = ["torch"]
 # Offline wheel tests run with the build backend installed in the test environment.
-dev = ["setuptools>=61.0", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18"]
+dev = ["setuptools>=70.1", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }

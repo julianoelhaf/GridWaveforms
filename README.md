@@ -1,25 +1,32 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/gridwaveforms-lockup-dark-300px-outlined.svg"><img src="docs/images/gridwaveforms-lockup-light-300px-outlined.svg" width="300" height="64" alt="GridWaveforms"></picture></h1>
 
-[![Verify preview](https://img.shields.io/badge/Verify-preview-687581)](docs/validation.md) [![License BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-0969a0)](LICENSE)
+[![Verify on main](https://github.com/julianoelhaf/GridWaveforms/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/julianoelhaf/GridWaveforms/actions/workflows/verify.yml) [![License BSD 3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-0969a0)](LICENSE)
 
-GridWaveforms is a Python library for preparing voltage and current recordings for power-system protection studies. Its window builder turns a recording into a sequence of **decision windows**. Each window contains the samples available to a relay at one decision instant, the identities and units of its channels, and a label describing the event during that interval.
+GridWaveforms turns voltage and current recordings into labelled decision windows for power-system protection research. Each window contains the samples available to a relay at a decision instant, the names and units of its channels, and a label describing the event during that interval.
 
-[Run the example](#a-first-fault-recording) · [Bring your data](#working-with-research-data) · [Compare window lengths and decision times](docs/window-timing.md)
+[Quickstart](#quickstart) · [Bring your data](#bring-your-data) · [Window timing](docs/window-timing.md)
 
-The library grew out of studies comparing how early a model can detect a fault and which measurements it needs. Our data sparsity study asked whether a model could still detect a fault and identify the faulted line when voltage measurements were missing. The example below selects one relay’s three phase currents and retrieves the label for the same decision window. That gives you a current-only input for a comparison with the full voltage and current measurements. [Data sparsity study (EUSIPCO 2025)](https://cris.fau.de/publications/344222192/)
+## Quickstart
 
-The framework paper explains how to specify a protection task and evaluate it. The companion studies document the measurement views and protocols used in individual experiments. [Standardized framework for power-system protection](https://cris.fau.de/publications/369511919/) · [Papers and experiment protocols](docs/research.md)
+With Git and Python 3.12 installed, clone the repository and create a virtual environment. Run these commands on macOS or Linux:
 
-## A first fault recording
+```sh
+git clone https://github.com/julianoelhaf/GridWaveforms.git
+cd GridWaveforms
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
 
-From the checkout root in a fresh Python 3.12 environment, install the library and generate a synthetic fault on a line with a relay at each end. Choose a new output directory. The example runs on a laptop and includes its own data.
+On Windows PowerShell, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` for the last two commands.
+
+Install from the checkout and generate a synthetic fault on a line with a relay at each end. The example includes its own data. Use a fresh output directory each time.
 
 ```sh
 python -m pip install ".[contract]"
 python -m gridwaveforms.example first-episode
 ```
 
-The synthetic fault starts at 125 ms. The example reports each decision relative to that instant. To inspect what a model at one end of the line would receive, open the generated partition in Python.
+The example writes 31 windows under `first-episode/windows/PROTECT-90`. In a Python session from the checkout root, open the partition and read the first window that includes the fault onset.
 
 ```python
 from gridwaveforms import open_windows
@@ -27,30 +34,41 @@ from gridwaveforms import open_windows
 windows = open_windows("first-episode/windows/PROTECT-90")
 relay = windows.relay("Bus_1_Line_01_02A", order="current-first")
 
-print([(ch["phase"], ch["unit"]) for ch in relay.channels[:3]])
-# [('L1', 'A'), ('L2', 'A'), ('L3', 'A')]
+position = windows.labels["status"].to_numpy().tolist().index("fault_start")
+currents = relay.x[position][:, :3]
+label = windows.labels.iloc[position]
 
-onset = windows.labels.index[windows.labels["status"] == "fault_start"][0]
-currents = relay.x[onset][:, :3]
-print(currents.shape)  # (64, 3): time samples × phase currents
+print(currents.shape)
+print([(channel["phase"], channel["unit"]) for channel in relay.channels[:3]])
+print((int(label["sample_id"]), int(label["window_idx"]), label["status"]))
 ```
 
-The waveform is read on demand. `windows.labels.iloc[onset]` gives the matching label row. In this example all 31 global windows, including measurements from both terminals, belong to one disturbance. Keep them together when assigning folds. [Grouping rules for episodes and line views](docs/research.md#keeping-related-measurements-in-one-fold)
+```text
+(64, 3)
+[('L1', 'A'), ('L2', 'A'), ('L3', 'A')]
+(1, 15, 'fault_start')
+```
 
-## Working with research data
+The waveform is read on demand. The 64 rows cover a 10 ms window sampled at 6.4 kHz. The label is for episode 1, window 15, with a decision 5 ms after fault inception. Keep all 31 overlapping windows and both terminals from this disturbance in the same evaluation fold. [Grouping rules for episodes and line views](docs/research.md#keeping-related-measurements-in-one-fold)
 
-| Starting point | What GridWaveforms provides |
+## Bring your data
+
+| I want to… | Start here |
 | --- | --- |
-| PROTECT-90 episodes | Build a partition from preprocessed episodes, or export a six-channel waveform for each relay. [Prepare a partition](docs/guide.md#prepare-a-protect-90-partition) · [Export relay windows](docs/guide.md#write-one-waveform-per-relay) |
-| EvEMTBench windows | Open an existing global partition and select a terminal. GridWaveforms checks compatibility against the public benchmark reader. [Format specification](contract/SPEC.md) · [Validation evidence](docs/validation.md) |
-| Waveform CSV in the RTE study format | Map physical channels to CSV columns, provide their native units, and give the sampling rate. If the CSV contains timestamps in seconds, also specify their column. `read_rte_csv` returns one recording you can inspect by sample range. [CSV example](docs/guide.md#field-waveform-previews) |
-| SoCal field recording | Preview one meter’s waveform capture with its native timestamps. [SoCal example](docs/guide.md#field-waveform-previews) |
+| Build labelled windows from PROTECT-90 episodes | [Prepare a partition](docs/guide.md#prepare-a-protect-90-partition) or [export six-channel relay windows](docs/guide.md#write-one-waveform-per-relay). |
+| Open existing EvEMTBench windows | Use `open_windows` on a global partition and select a terminal. See the [format specification](contract/SPEC.md) and [reader compatibility checks](docs/validation.md). |
+| Inspect an RTE-format waveform CSV | Supply a physical channel map, native units, and sample rate. Specify the timestamp column if the CSV includes timestamps in seconds. [Field reader examples](docs/guide.md#field-waveform-previews) |
+| Inspect a SoCal field recording | Open one meter’s waveform capture with its native timestamps. [Field reader examples](docs/guide.md#field-waveform-previews) |
 
-The synthetic example and the PROTECT-90 workflow use the window builder to combine preprocessed episodes with event annotations and produce labelled windows. For your own CSV, you supply the event annotations and a dataset-specific preparation step that maps the recording and annotations into the builder’s input format.
+To build labelled windows from your own CSV, supply event annotations and prepare the recording and annotations in the window builder’s input format.
+
+## Research use
+
+The quickstart selects a current-only view at one relay. Comparing it with the full voltage and current view reproduces the measurement choice in our data sparsity study, which asked whether a model could detect a fault and identify the faulted line when voltage measurements were missing. The standardized framework paper describes how to specify protection tasks and evaluate them. [Data sparsity study](https://cris.fau.de/publications/344222192/) · [Standardized framework](https://cris.fau.de/publications/369511919/) · [Papers and experiment protocols](docs/research.md)
 
 ## Citation and development
 
-For a publication, cite the GridWaveforms version, the dataset release and the study protocol. Record the measurement view, channel order, window duration, stride and split so another researcher can reconstruct the inputs. [Software citation](CITATION.cff) · [How to cite a result](docs/research.md#how-to-cite-a-result)
+For a publication, cite the GridWaveforms version, the dataset release, and the study protocol. Record the measurement view, channel order, window duration, stride, and split so another researcher can reconstruct the inputs. [Software citation](CITATION.cff) · [How to cite a result](docs/research.md#how-to-cite-a-result)
 
 GridWaveforms uses the BSD 3-Clause license. [License](LICENSE) · [Supported environments](docs/validation.md#compatibility-promise) · [Contributing](CONTRIBUTING.md)
 

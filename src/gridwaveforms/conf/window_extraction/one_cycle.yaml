@@ -4,3 +4,4 @@ defaults:
 window_length: null
 window_cycles: 1.0
 alignment: interval_start
+crop_boundary: fitted_grid

@@ -37,7 +37,12 @@ from gridwaveforms.schemas.enums import (
     WindowStatus,
 )
 from gridwaveforms.schemas.events import EpisodeLabels, WindowLabels
-from gridwaveforms.timebase import check_sampling_frequency, period_of_interest_rows
+from gridwaveforms.timebase import (
+    check_sampling_frequency,
+    crop_boundary_suffix,
+    period_of_interest_rows,
+    resolve_crop_boundary,
+)
 from gridwaveforms.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -962,6 +967,7 @@ def generate_paths(
     else:
         W = fmt(config.window_extraction.window_length)
         S = fmt(config.window_extraction.step_length_seconds)
+    S += crop_boundary_suffix(config)
     topo = config.dataset.topology
 
     logger.info("Generating output paths for topology=%s, W=%s, S=%s", topo, W, S)
@@ -1261,7 +1267,8 @@ def create_sliding_windows(
 
     logger.debug(f"Dataframe size before filtering: {len(dataframe)} rows")
     rows = period_of_interest_rows(
-        dataframe[TIME_OUTPUT_NAME].to_numpy(), t_evnt_start, period_of_interest
+        dataframe[TIME_OUTPUT_NAME].to_numpy(), t_evnt_start, period_of_interest,
+        crop_boundary=resolve_crop_boundary(config),
     )
     dataframe_filtered = dataframe.iloc[rows].reset_index(drop=True)
 
@@ -1452,6 +1459,7 @@ def get_window_file_paths(
     )
     if uses_timing_options(config):
         base_name += timing_suffix(resolve_timing(config))
+    base_name += crop_boundary_suffix(config)
     # run_key (a digest of the full config + input fingerprint) keeps batches written
     # under other settings or inputs from ever being picked up by a resume.
     if run_key:

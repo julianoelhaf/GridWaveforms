@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from gridwaveforms.provenance import producer_block
+from gridwaveforms.timebase import resolve_crop_boundary
 from gridwaveforms.timing import resolve_timing, uses_timing_options
 
 
@@ -75,6 +76,9 @@ def build_config_fingerprint(
         "period_of_interest": getattr(config.window_extraction, "period_of_interest", None),
         "windowing_version": WINDOWING_VERSION,
     }
+    crop_boundary = resolve_crop_boundary(config)
+    if crop_boundary != "fitted_grid":
+        fingerprint["crop_boundary"] = crop_boundary
     if uses_timing_options(config):
         timing = resolve_timing(config)
         fingerprint.update(

@@ -58,6 +58,7 @@ import numpy as np
 import pandas as pd
 
 from gridwaveforms.constants import DEFAULT_STRIDE
+from gridwaveforms.timebase import crop_boundary_suffix
 from gridwaveforms.timing import resolve_timing, timing_suffix, uses_timing_options
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.windows.local_view import _check_batch_allocation
@@ -179,7 +180,7 @@ def episode_store_paths(config: Any) -> Tuple[str, str, str]:
         )
 
     poi = _fmt(config.window_extraction.period_of_interest)
-    stem = f"E_{config.dataset.topology}_P{poi}"
+    stem = f"E_{config.dataset.topology}_P{poi}{crop_boundary_suffix(config)}"
     base = os.path.join(output_dir, stem)
     return base + SIGNAL_SUFFIX, base + TIME_SUFFIX, base + EPISODES_SUFFIX
 

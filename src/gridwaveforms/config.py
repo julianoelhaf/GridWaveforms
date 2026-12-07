@@ -181,6 +181,7 @@ class WindowExtractionConfig:
     step_cycles: Optional[float] = None
     nominal_frequency_hz: Optional[float] = None
     alignment: Optional[str] = None
+    crop_boundary: str = "fitted_grid"
 
 
 @dataclass

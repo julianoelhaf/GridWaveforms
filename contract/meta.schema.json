@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:uuid:4d48b9c4-f8e2-46b0-b6f3-23eb4c1d38e3",
-  "title": "GridWaveforms windowed-dataset meta.json (Core, CONTRACT_VERSION 1.1)",
+  "title": "GridWaveforms windowed-dataset meta.json (Core, CONTRACT_VERSION 1.2)",
   "description": "Schema for the '<X>.raw.meta.json' sidecar written by save_feature_metadata. Reserved-keys policy: unknown top-level keys are permitted. The 'channels' descriptor (new in Core 1.0) is the PRIMARY, load-bearing channel interface: consumers select channels (observability views, sparse masking, relay ablation) from it, NOT by positional index or by re-parsing feature_names. Channel ORDER is therefore recorded here, never assumed.",
   "type": "object",
   "required": ["shape", "dtype", "feature_names", "channels"],
@@ -73,18 +73,43 @@
         "sampling_frequency_hz", "nominal_frequency_hz", "window_samples", "step_samples",
         "window_seconds", "step_seconds", "alignment", "offset_samples"],
       "properties": {
+        "mode": { "const": "onset_anchored" },
+        "anchor_rule": { "const": "first_sample_at_or_after" },
         "window_request": { "type": "number", "exclusiveMinimum": 0 },
-        "step_request": { "type": "number", "exclusiveMinimum": 0 },
+        "step_request": { "type": ["number", "null"], "exclusiveMinimum": 0 },
         "window_unit": { "enum": ["seconds", "cycles"] },
-        "step_unit": { "enum": ["seconds", "cycles"] },
+        "step_unit": { "enum": ["seconds", "cycles", null] },
         "sampling_frequency_hz": { "type": "number", "exclusiveMinimum": 0 },
         "nominal_frequency_hz": { "type": ["number", "null"], "exclusiveMinimum": 0 },
         "window_samples": { "type": "integer", "minimum": 1 },
-        "step_samples": { "type": "integer", "minimum": 1 },
+        "step_samples": { "type": ["integer", "null"], "minimum": 1 },
         "window_seconds": { "type": "number", "exclusiveMinimum": 0 },
-        "step_seconds": { "type": "number", "exclusiveMinimum": 0 },
-        "alignment": { "enum": ["legacy", "interval_start"] },
-        "offset_samples": { "type": "integer", "minimum": 0 }
+        "step_seconds": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "alignment": { "enum": ["legacy", "interval_start", null] },
+        "offset_samples": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "if": { "required": ["mode"] },
+      "then": {
+        "required": ["anchor_rule"],
+        "properties": {
+          "step_request": { "type": "null" },
+          "step_unit": { "type": "null" },
+          "step_samples": { "type": "null" },
+          "step_seconds": { "type": "null" },
+          "alignment": { "type": "null" },
+          "offset_samples": { "type": "null" }
+        }
+      },
+      "else": {
+        "not": { "required": ["anchor_rule"] },
+        "properties": {
+          "step_request": { "type": "number" },
+          "step_unit": { "type": "string" },
+          "step_samples": { "type": "integer" },
+          "step_seconds": { "type": "number" },
+          "alignment": { "type": "string" },
+          "offset_samples": { "type": "integer" }
+        }
       }
     },
     "extra": { "type": "object" }

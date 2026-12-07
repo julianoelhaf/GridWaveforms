@@ -12,7 +12,8 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 from gridwaveforms.config import MainConfig
-from gridwaveforms.timing import resolve_timing, uses_timing_options
+from gridwaveforms.timebase import check_sampling_frequency, onset_window_rows
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, uses_timing_options, window_mode
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.families import dataset_family
 from gridwaveforms.io.feature_meta import load_feature_metadata, save_feature_metadata
@@ -258,12 +259,18 @@ def extract_windows_from_dataframe(
             f"(sample_id={sample_id}). Columns: {list(dataframe.columns)}"
         )
 
-    # --- Step 1: Create sliding windows ---
-    windows = create_sliding_windows(
-        dataframe=dataframe,
-        labels_series=labels_series,
-        config=config,
-    )
+    onset = rows = None
+    if window_mode(config) == ONSET_ANCHORED:
+        annotated = labels_series.get(config.dataset.event_start_column)
+        onset = None if pd.isna(annotated) else float(annotated)
+        timestamps = dataframe[TIME_OUTPUT_NAME].to_numpy(dtype=np.float64)
+        check_sampling_frequency(timestamps, config.dataset.sampling_frequency, sample_id=sample_id)
+        rows = onset_window_rows(timestamps, onset, resolve_timing(config).window_samples)
+        windows = [] if rows is None else [dataframe.iloc[rows]]
+    else:
+        windows = create_sliding_windows(
+            dataframe=dataframe, labels_series=labels_series, config=config
+        )
     logger.debug("Extracted %d windows from DataFrame.", len(windows))
 
     if not windows:
@@ -308,6 +315,9 @@ def extract_windows_from_dataframe(
         window_length=window_length,
         config=config,
     )
+    if rows is not None:
+        windows_labels_df["annotated_onset_time"] = onset
+        windows_labels_df["window_start_sample"] = rows.start
     logger.debug("Shape of label DataFrame:  %s", windows_labels_df.shape)
     logger.debug("Window label DataFrame:\n %s", windows_labels_df)
 
@@ -505,6 +515,7 @@ def create_windows(config: MainConfig) -> None:
       - Existence alone is never trusted (prevents partial/failed combine reuse).
     """
     _validate_config(config)
+    timing = resolve_timing(config)
     start_time = time()
 
     # Track canonical feature order across all episodes
@@ -517,12 +528,12 @@ def create_windows(config: MainConfig) -> None:
 
     topology = config.dataset.topology
     family = dataset_family(topology)
-    timing = resolve_timing(config)
     win_len = timing.label_seconds
     step_len = timing.step_request if timing.legacy else timing.step_seconds
 
     logger.info(
-        "Creating windows for family=%s topology=%s, window length: %f, step length: %f",
+        "Creating %s windows for family=%s topology=%s, width=%s s, step=%s",
+        timing.mode,
         family.value,
         topology,
         win_len,
@@ -663,7 +674,7 @@ def create_windows(config: MainConfig) -> None:
 
     if os.path.exists(metadata_path):
         try:
-            prev_df = pd.read_csv(metadata_path)
+            prev_df = pd.read_csv(metadata_path, dtype={"skipped_sample_ids": str})
             metadata_rows, processed_batch_ids = _filter_resumable_metadata(prev_df)
             logger.info(
                 "Loaded existing batch metadata (%d rows). Resuming; already-valid batches: %d",

@@ -6,6 +6,8 @@ from typing import Any, Dict
 import os
 import pandas as pd
 
+from gridwaveforms.timing import ONSET_ANCHORED, window_mode
+
 from gridwaveforms.config import MainConfig
 from gridwaveforms.utils.logging import get_logger
 
@@ -45,6 +47,7 @@ class PFLoaderProtect90:
                 sep=ds.seperator,
                 encoding=ds.encoding,
                 decimal=ds.decimal,
+                float_precision="round_trip" if window_mode(self.config) == ONSET_ANCHORED else None,
             ).set_index(ds.index_col)
         except FileNotFoundError:
             logger.error(

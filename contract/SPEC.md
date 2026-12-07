@@ -1,6 +1,6 @@
 # GridWaveforms Windowed-Dataset Format — Specification
 
-**CONTRACT_VERSION: `1.1.0`** · Status: **release candidate**. The Core (§1–6) and **both**
+**CONTRACT_VERSION: `1.2.0`** · Status: **release candidate**. The Core (§1–6) and **both**
 profiles (§7) are confirmed against real on-disk data; the producer conformance validator +
 SoT-sync test are green; and the real windowing pipeline emits conformant data. Machine-readable
 companions: [`manifest.schema.json`](manifest.schema.json), [`meta.schema.json`](meta.schema.json),
@@ -38,7 +38,8 @@ Governing principles, derived from how real consumers use the data:
   `X_<topo>_W<W>_S<S>.raw`, `<X>.raw.manifest.json`, `<X>.raw.meta.json`,
   `y_<topo>_W<W>_S<S>.parquet`. A `<X>.raw.manifest.done` sentinel **MAY** also be written.
   Configurations with explicit grid alignment or cycle-based timing add a timing digest
-  (`_T<digest>`) after the step in both filenames.
+  (`_T<digest>`) after the step in both filenames. The onset-anchored profile uses the stem
+  suffix `_W<W>_Sonset_T<digest>` in place of a numeric stride.
 - `C-FS-3` A consumer **MUST** locate files by the `X_<topo>_*.raw` glob and derive the siblings
   by suffix; exactly one `X` file per partition.
 
@@ -82,6 +83,9 @@ Validated by [`meta.schema.json`](meta.schema.json).
   retain their requested duration when it differs from this effective duration.
   Relay exports **MUST** preserve the recorded timing of the source.
   If a manifest fingerprints the timing block, it **MUST** agree with the metadata.
+  The onset-anchored profile **MUST** record identical `timing` blocks in both sidecars,
+  with `mode: onset_anchored` and `anchor_rule: first_sample_at_or_after`. It records the
+  window geometry and uses `null` for stride, alignment, and offset fields.
 
 ## 5. `manifest.json`
 
@@ -90,7 +94,8 @@ Validated by [`manifest.schema.json`](manifest.schema.json).
 - `C-MAN-1` `status` **MUST** be `"complete"` to be consumable.
 - `C-MAN-2` `config_fingerprint` **MUST** carry `topology`, `window_length`,
   `step_length_seconds`, and (Core 1.0) `contract_version`; and **SHOULD** carry
-  `sampling_frequency` and `profile`.
+  `sampling_frequency` and `profile`. For the onset-anchored profile (1.2.0),
+  `step_length_seconds` **MUST** be `null` and `sampling_frequency` is required.
 - `C-MAN-3` `feature_hash` is the sha256 hex of the newline-joined `feature_names`. Consumers
   **MAY** pin it per `(topology, profile)` to detect channel-layout drift.
 
@@ -99,6 +104,12 @@ Validated by [`manifest.schema.json`](manifest.schema.json).
 Column table in [`contract.json`](contract.json) `y_columns`. Types are **logical**; physical
 dtypes are unstable (the serializer downcasts) so conformance checks **MUST NOT** assert
 numpy-dtype equality.
+
+- `C-Y-4` An onset-anchored partition has at most one row per `sample_id`, with
+  `window_idx=0`. Each row **MUST** record `annotated_onset_time` in seconds and a
+  nonnegative `window_start_sample` (a zero-based index into the full preprocessed
+  episode). `window_start_time` stores the first recorded timestamp at or after the
+  annotation. Both times **MUST** be finite and retain their original precision.
 
 - `C-Y-1` Required columns: `sample_id`, `window_idx`, `event_type`, `event_family`, `status`,
   `overlap_ratio`, `y_event_present`, `y_fault_present`, `y_phase_A/B/C`, `y_is_grounded`,
@@ -146,7 +157,8 @@ benchmark-owned frozen index order and the LOCAL/LINE/GLOBAL oracle implemented 
 - `C-VER-1` `CONTRACT_VERSION` is semver. **MAJOR**: any change that can break a conformant
   reader (remove/rename a required column, change a vocab value, change the geometry rule,
   change the descriptor schema). **MINOR**: additive (new optional column, new profile, new
-  reserved key). **PATCH**: clarifications with no wire effect.
+  reserved key). Support for an added profile requires a reader for that profile.
+  **PATCH**: clarifications with no wire effect.
 - `C-VER-2` A dataset records the `contract_version` it was written against. A published dataset
   (e.g. PROTECT-90 on Zenodo) is **pinned** to its `contract_version` and **MUST NOT** be
   regenerated under a later version without a new dataset release.

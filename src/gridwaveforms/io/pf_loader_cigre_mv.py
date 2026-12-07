@@ -5,6 +5,8 @@ from typing import Any, Dict
 
 import pandas as pd
 
+from gridwaveforms.timing import ONSET_ANCHORED, window_mode
+
 from gridwaveforms.config import MainConfig
 from gridwaveforms.io.base_loader import integer_index_if_lossless
 from gridwaveforms.utils.logging import get_logger
@@ -79,6 +81,7 @@ class PFLoaderCigreMV:
             sep=ds.seperator,
             encoding=ds.encoding,
             decimal=ds.decimal,
+            float_precision="round_trip" if window_mode(self.config) == ONSET_ANCHORED else None,
         )
 
         idx = getattr(ds, "index_col", None)

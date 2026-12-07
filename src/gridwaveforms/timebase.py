@@ -48,6 +48,8 @@ def estimate_sampling_frequency(timestamps: Any, *, sample_id: Optional[Any] = N
         raise SamplingRateMismatchError(
             f"{_label(sample_id)}: a time axis needs at least two samples, got {t.size}."
         )
+    if not np.all(np.isfinite(t)):
+        raise SamplingRateMismatchError(f"{_label(sample_id)}: time stamps must be finite.")
     steps = np.diff(t)
     dt = float(t[-1] - t[0]) / (t.size - 1)
     if dt <= 0 or np.any(steps <= 0):
@@ -140,3 +142,20 @@ def check_sampling_frequency(
             "wrong time span; fix the dataset config or the data."
         )
     return measured
+
+
+def onset_window_rows(timestamps: Any, event_start: float | None, window_samples: int) -> slice | None:
+    """Select a complete window from the first recorded stamp at or after the annotation.
+
+    The caller validates the recording's time axis and resolves a positive sample count.
+    An annotation outside the recording or insufficient trailing samples makes the episode
+    ineligible.
+    """
+    t = np.asarray(timestamps, dtype=np.float64)
+    if event_start is None or not np.isfinite(event_start) or not t.size:
+        return None
+    if not t[0] <= event_start <= t[-1]:
+        return None
+    start = int(t.searchsorted(event_start, side="left"))
+    stop = start + window_samples
+    return slice(start, stop) if stop <= t.size else None

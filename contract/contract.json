@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.1.0",
+  "contract_version": "1.2.0",
   "note": "Machine-readable companion to SPEC.md. Holds what JSON Schema cannot express (label primitives, enumerated vocab, geometry rule, per-profile params). Each event vocabulary must match its producer enum values. Run the source-checkout test identified by _verified_by to check the mapping. Released 1.0.0: both profiles confirmed against real on-disk data, validator green, and the real windowing pipeline emits conformant data.",
 
   "geometry": {

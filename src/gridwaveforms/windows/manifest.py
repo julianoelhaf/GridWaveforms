@@ -5,7 +5,13 @@ from typing import Any, Optional
 
 from gridwaveforms.provenance import producer_block
 from gridwaveforms.timebase import resolve_crop_boundary
-from gridwaveforms.timing import resolve_timing, uses_timing_options
+from gridwaveforms.timing import (
+    ONSET_ANCHORED,
+    ONSET_CONTRACT_VERSION,
+    resolve_timing,
+    uses_timing_options,
+    window_mode,
+)
 
 
 def _sha256_list(items: list[str]) -> str:
@@ -58,6 +64,7 @@ def feature_hash_from_meta(x_path: str) -> str:
 # of a window set, so that existing window sets are recomputed instead of reused.
 # 3: the period of interest is cut on the sampling grid (timebase.period_of_interest_rows).
 WINDOWING_VERSION = 3
+SLIDING_CONTRACT_VERSION = "1.1.0"
 
 
 def build_config_fingerprint(
@@ -92,12 +99,9 @@ def build_config_fingerprint(
     if fs is not None:
         fingerprint["sampling_frequency"] = fs
     # Stamp the contract version this dataset was written against (contract C-MAN-2 / C-VER-2).
-    try:
-        from gridwaveforms.contract_check import contract_version
-
-        fingerprint["contract_version"] = contract_version()
-    except Exception:  # pragma: no cover - contract artifacts absent
-        pass
+    fingerprint["contract_version"] = (
+        ONSET_CONTRACT_VERSION if window_mode(config) == ONSET_ANCHORED else SLIDING_CONTRACT_VERSION
+    )
     if input_fingerprint is not None:
         fingerprint["input_fingerprint"] = input_fingerprint
     return fingerprint

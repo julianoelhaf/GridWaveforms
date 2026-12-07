@@ -3,6 +3,12 @@
 All notable changes to the GridWaveforms windowed-dataset format. Versioning: semver per SPEC §8
 (`C-VER-1`).
 
+## 1.2.0 — unreleased
+
+- Add an onset-anchored profile for materialized windows. It records the annotated onset,
+  the first retained sample and its timestamp, and a null stride. Sliding partitions
+  continue to be written against 1.1.0.
+
 ## 1.1.0 — unreleased
 
 Partitions can record the requested lookback, step and units along with the actual sample

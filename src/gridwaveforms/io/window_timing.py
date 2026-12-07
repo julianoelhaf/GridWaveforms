@@ -5,7 +5,7 @@ from math import isfinite
 from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
-from gridwaveforms.timing import resolve_timing
+from gridwaveforms.timing import ONSET_ANCHORED, ONSET_CONTRACT_VERSION, resolve_timing
 
 
 def read_partition_timing(meta: dict, manifest: dict, length: int) -> Mapping[str, Any]:
@@ -16,11 +16,23 @@ def read_partition_timing(meta: dict, manifest: dict, length: int) -> Mapping[st
         raise ValueError(
             "Window timing metadata disagrees with the manifest fingerprint."
         )
+    if "step_length_seconds" in fp and fp["step_length_seconds"] is None and (
+        not isinstance(stored, dict) or stored.get("mode") != ONSET_ANCHORED
+    ):
+        raise ValueError("A null step in the manifest requires onset timing metadata.")
     if "timing" in meta:
         try:
             if not isinstance(stored, dict):
                 raise ValueError("expected an object")
+            mode = stored.get("mode", "sliding")
+            onset = mode == ONSET_ANCHORED
+            if onset:
+                if "timing" not in fp:
+                    raise ValueError("onset timing must also be present in the manifest fingerprint")
+                if fp.get("contract_version") != ONSET_CONTRACT_VERSION:
+                    raise ValueError(f"onset timing requires contract_version {ONSET_CONTRACT_VERSION}")
             cfg = SimpleNamespace(
+                mode=mode,
                 window_length=None,
                 step_length_seconds=None,
                 window_cycles=None,
@@ -28,10 +40,10 @@ def read_partition_timing(meta: dict, manifest: dict, length: int) -> Mapping[st
                 alignment=stored["alignment"],
                 nominal_frequency_hz=stored["nominal_frequency_hz"],
             )
-            for axis, seconds_key in (
-                ("window", "window_length"),
-                ("step", "step_length_seconds"),
-            ):
+            axes = [("window", "window_length")]
+            if not onset:
+                axes.append(("step", "step_length_seconds"))
+            for axis, seconds_key in axes:
                 unit = stored[f"{axis}_unit"]
                 if unit not in ("seconds", "cycles"):
                     raise ValueError(f"unknown {axis}_unit")
@@ -54,10 +66,10 @@ def read_partition_timing(meta: dict, manifest: dict, length: int) -> Mapping[st
                 raise ValueError(
                     "requested timing disagrees with effective sample geometry"
                 )
-            if any(
-                type(stored[key]) is not int
-                for key in ("window_samples", "step_samples", "offset_samples")
-            ):
+            sample_keys = ("window_samples",) if onset else (
+                "window_samples", "step_samples", "offset_samples"
+            )
+            if any(type(stored[key]) is not int for key in sample_keys):
                 raise ValueError("sample counts must be integers")
             if length != timing.window_samples:
                 raise ValueError("window_samples disagrees with waveform shape")
@@ -69,7 +81,7 @@ def read_partition_timing(meta: dict, manifest: dict, length: int) -> Mapping[st
                     timing.step_request if timing.legacy else timing.step_seconds,
                 ),
             ):
-                if key in fp and fp[key] != value:
+                if (onset or key in fp) and (key not in fp or fp[key] != value):
                     raise ValueError(f"{key} disagrees with manifest")
             return MappingProxyType(expected)
         except (KeyError, TypeError, ValueError) as exc:

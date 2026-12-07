@@ -71,6 +71,7 @@ def main(config: MainConfig) -> None:
     mat_dir = os.environ.get("MATERIALIZED_DIR") or None
     max_windows = int(os.environ.get("CHECK_MAX_WINDOWS", "0"))  # 0 = all
 
+    grid = grid_params_from_config(config)
     sig_p, time_p, ep_p = (
         _redirect(p, store_dir) for p in episode_store_paths(config)
     )
@@ -81,7 +82,6 @@ def main(config: MainConfig) -> None:
     print(f"  materialized : {x_path}")
 
     store = EpisodeStore(sig_p, time_p, ep_p)
-    grid = grid_params_from_config(config)
     derived = EpisodeWindowArray(store, grid)
 
     y_mat = pd.read_parquet(y_path)

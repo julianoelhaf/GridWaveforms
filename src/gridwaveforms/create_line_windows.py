@@ -34,7 +34,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from gridwaveforms.config import MainConfig
-from gridwaveforms.timing import resolve_timing
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.io.feature_meta import build_channels_descriptor, save_feature_metadata
 from gridwaveforms.preprocessing_sim_data_multigrid import (
@@ -247,6 +247,8 @@ def create_line_windows(config: MainConfig) -> None:
         raise ValueError("dataset.sampling_frequency and dataset.duration must be > 0.")
 
     timing = resolve_timing(config)
+    if timing.mode == ONSET_ANCHORED:
+        raise ValueError("Use create_windows to extract onset_anchored windows.")
     X_path, y_path = generate_paths(config)
     manifest_path, done_path = get_manifest_paths(X_path)
     metadata_dir = os.path.dirname(X_path)

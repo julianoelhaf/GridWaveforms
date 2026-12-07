@@ -226,6 +226,7 @@ def open_windows(path: str | Path) -> WindowSet:
     native units. The relay requires three phase currents in A and voltages in V.
     The read-only timing mapping describes the requested and effective grid.
     Historical partitions can expose None for parameters they did not record.
+    Onset-anchored windows record their anchor rule and have no stride.
     """
     raw = _global_raw(Path(path))
     files = sidecars_for(raw)

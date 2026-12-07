@@ -1,5 +1,9 @@
 # Software changes
 
+## Unreleased
+
+* Build one materialized window per annotated event with `window_extraction=onset_anchored`. The output records the annotation, first retained sample, timestamp, and effective duration.
+
 ## 0.3.0rc6
 
 * The implementation, Hydra configurations and installed contract now live under the public `gridwaveforms` namespace.

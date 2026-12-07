@@ -10,6 +10,11 @@ from numbers import Real
 from typing import Any
 
 from gridwaveforms.constants import DEFAULT_STRIDE
+from gridwaveforms.timebase import resolve_crop_boundary
+
+ONSET_ANCHORED = "onset_anchored"
+ONSET_CONTRACT_VERSION = "1.2.0"
+ONSET_ANCHOR_RULE = "first_sample_at_or_after"
 
 
 @dataclass(frozen=True)
@@ -18,14 +23,15 @@ class WindowTiming:
 
     window_request: float
     window_unit: str
-    step_request: float
-    step_unit: str
+    step_request: float | None
+    step_unit: str | None
     sampling_frequency_hz: float
     nominal_frequency_hz: float | None
     window_samples: int
-    step_samples: int
-    alignment: str
-    offset_samples: int
+    step_samples: int | None
+    alignment: str | None
+    offset_samples: int | None
+    mode: str = "sliding"
 
     @property
     def legacy(self) -> bool:
@@ -39,7 +45,9 @@ class WindowTiming:
         return self.window_samples / self.sampling_frequency_hz
 
     @property
-    def step_seconds(self) -> float:
+    def step_seconds(self) -> float | None:
+        if self.step_samples is None:
+            return None
         return self.step_samples / self.sampling_frequency_hz
 
     @property
@@ -48,18 +56,29 @@ class WindowTiming:
         return self.window_request if self.legacy else self.window_seconds
 
     def metadata(self) -> dict[str, Any]:
-        return {
-            **asdict(self),
-            "window_seconds": self.window_seconds,
-            "step_seconds": self.step_seconds,
-        }
+        metadata = asdict(self)
+        if self.mode == ONSET_ANCHORED:
+            metadata["anchor_rule"] = ONSET_ANCHOR_RULE
+        else:
+            del metadata["mode"]
+        metadata.update(window_seconds=self.window_seconds, step_seconds=self.step_seconds)
+        return metadata
+
+
+def window_mode(config: Any) -> str:
+    """Read the extraction mode, including configs written before it existed."""
+    mode = getattr(getattr(config, "window_extraction", None), "mode", "sliding")
+    if mode not in ("sliding", ONSET_ANCHORED):
+        raise ValueError("mode must be 'sliding' or 'onset_anchored'.")
+    return mode
 
 
 def uses_timing_options(config: Any) -> bool:
     """Legacy names, cache keys and fingerprints predate the optional settings."""
     cfg = config.window_extraction
     return (
-        getattr(cfg, "window_cycles", None) is not None
+        window_mode(config) == ONSET_ANCHORED
+        or getattr(cfg, "window_cycles", None) is not None
         or getattr(cfg, "step_cycles", None) is not None
         or getattr(cfg, "alignment", None) not in (None, "legacy")
     )
@@ -95,9 +114,21 @@ def resolve_timing(config: Any) -> WindowTiming:
     window_request, window_unit = _request(
         cfg.window_length, getattr(cfg, "window_cycles", None), "window"
     )
-    step_request, step_unit = _request(
-        cfg.step_length_seconds, getattr(cfg, "step_cycles", None), "step"
-    )
+    mode = window_mode(config)
+    align = getattr(cfg, "alignment", None)
+    if mode == ONSET_ANCHORED:
+        for option in ("step_length_seconds", "step_cycles", "period_of_interest", "alignment"):
+            if getattr(cfg, option, None) is not None:
+                raise ValueError(f"{option} must be null in onset_anchored mode.")
+        if getattr(cfg, "fault_start_only", False):
+            raise ValueError("fault_start_only must be false in onset_anchored mode.")
+        if resolve_crop_boundary(config) != "fitted_grid":
+            raise ValueError("crop_boundary overrides apply only to sliding windows.")
+        step_request = step_unit = None
+    else:
+        step_request, step_unit = _request(
+            cfg.step_length_seconds, getattr(cfg, "step_cycles", None), "step"
+        )
     use_cycles = "cycles" in (window_unit, step_unit)
     nominal = None
     if use_cycles:
@@ -112,32 +143,30 @@ def resolve_timing(config: Any) -> WindowTiming:
             )
         nominal = _positive(nominal, "nominal_frequency_hz")
 
-    align = getattr(cfg, "alignment", None)
-    if align is None:
-        align = "interval_start" if use_cycles else "legacy"
-    if align not in ("legacy", "interval_start"):
-        raise ValueError("alignment must be 'interval_start' or 'legacy'.")
-
     # Use division by the sample interval for compatibility with the original extractor.
     dt = 1.0 / fs
     width = round(
         (window_request / nominal if window_unit == "cycles" else window_request) / dt
     )
-    stride = round(
-        (step_request / nominal if step_unit == "cycles" else step_request) / dt
-    )
     if width < 1:
         raise ValueError("window_size must be at least 1 sample.")
-    if stride < 1:
-        raise ValueError("step_length must be at least 1 sample.")
-    if stride > width:
-        raise ValueError(
-            f"step_length ({stride} samples) must not exceed window_size ({width} samples)."
-        )
 
-    offset = (
-        stride // 2 if align == "legacy" and stride != round(DEFAULT_STRIDE / dt) else 0
-    )
+    stride = offset = None
+    if mode == "sliding":
+        if align is None:
+            align = "interval_start" if use_cycles else "legacy"
+        if align not in ("legacy", "interval_start"):
+            raise ValueError("alignment must be 'interval_start' or 'legacy'.")
+        stride = round(
+            (step_request / nominal if step_unit == "cycles" else step_request) / dt
+        )
+        if stride < 1:
+            raise ValueError("step_length must be at least 1 sample.")
+        if stride > width:
+            raise ValueError(
+                f"step_length ({stride} samples) must not exceed window_size ({width} samples)."
+            )
+        offset = stride // 2 if align == "legacy" and stride != round(DEFAULT_STRIDE / dt) else 0
     return WindowTiming(
         window_request=window_request,
         window_unit=window_unit,
@@ -149,6 +178,7 @@ def resolve_timing(config: Any) -> WindowTiming:
         step_samples=stride,
         alignment=align,
         offset_samples=offset,
+        mode=mode,
     )
 
 

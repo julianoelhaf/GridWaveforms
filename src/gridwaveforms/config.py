@@ -165,7 +165,7 @@ class TrainingConfig:
 
 @dataclass
 class WindowExtractionConfig:
-    period_of_interest: float
+    period_of_interest: Optional[float]
     step_length_seconds: Optional[float]
     window_length: Optional[float]
 
@@ -182,6 +182,7 @@ class WindowExtractionConfig:
     nominal_frequency_hz: Optional[float] = None
     alignment: Optional[str] = None
     crop_boundary: str = "fitted_grid"
+    mode: str = "sliding"
 
 
 @dataclass

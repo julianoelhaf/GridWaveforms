@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:uuid:1514f72b-37d0-427b-b1e8-bdbd7397e93c",
-  "title": "GridWaveforms windowed-dataset manifest.json (Core, CONTRACT_VERSION 1.1)",
-  "description": "Schema for the '<X>.raw.manifest.json' sidecar written by build_windows_manifest. A reserved-keys policy applies: unknown top-level keys are permitted (additive MINOR changes must not break old validators), so 'additionalProperties' is intentionally NOT false at the top level.",
+  "title": "GridWaveforms windowed-dataset manifest.json (Core, CONTRACT_VERSION 1.2)",
+  "description": "Schema for the '<X>.raw.manifest.json' sidecar written by build_windows_manifest. A reserved-keys policy applies: unknown top-level keys are permitted, so 'additionalProperties' is intentionally NOT false at the top level.",
   "type": "object",
   "required": ["status", "shape", "feature_hash", "config_fingerprint"],
   "properties": {
@@ -35,7 +35,8 @@
       "properties": {
         "topology": { "type": "string" },
         "window_length": { "type": "number", "exclusiveMinimum": 0 },
-        "step_length_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "step_length_seconds": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "timing": { "type": "object" },
         "sampling_frequency": {
           "description": "Hz. Recommended so l=round(W*fs) is checkable from the manifest alone.",
           "type": "number",
@@ -50,7 +51,24 @@
           "description": "Named SPEC profile this dataset conforms to, e.g. 'PROTECT-90' or 'EvEMTBench-v0.2'.",
           "type": "string"
         }
-      }
+      },
+      "if": {
+        "required": ["timing"],
+        "properties": {
+          "timing": {
+            "required": ["mode"],
+            "properties": { "mode": { "const": "onset_anchored" } }
+          }
+        }
+      },
+      "then": {
+        "required": ["contract_version", "sampling_frequency"],
+        "properties": {
+          "step_length_seconds": { "type": "null" },
+          "contract_version": { "const": "1.2.0" }
+        }
+      },
+      "else": { "properties": { "step_length_seconds": { "type": "number" } } }
     }
   }
 }

@@ -76,8 +76,9 @@ def test_small_rate_difference_within_validator_tolerance_passes():
         (lambda t: np.delete(t, 100), "not uniformly sampled"),  # missing sample
         (lambda t: t[::-1], "not strictly increasing"),
         (lambda t: t[:1], "at least two samples"),
+        (lambda t: np.where(t > 0.5, np.nan, t), "must be finite"),
     ],
-    ids=["duplicate", "missing", "decreasing", "too-short"],
+    ids=["duplicate", "missing", "decreasing", "too-short", "non-finite"],
 )
 def test_broken_time_axes_raise(edit, match):
     with pytest.raises(SamplingRateMismatchError, match=match):
@@ -192,3 +193,26 @@ def test_recorded_crop_matches_episode_store_and_has_distinct_paths(tmp_path):
     config.window_extraction.crop_boundary = "typo"
     with pytest.raises(ValueError, match="crop_boundary must be"):
         create_sliding_windows(episode, labels, config)
+
+
+@pytest.mark.parametrize(
+    "onset, expected",
+    [
+        (0.25, slice(2, 5)),
+        (np.nextafter(0.25, 1.0), slice(3, 6)),
+        (0.75, slice(6, 9)),
+        (0.875, None),
+        (0.0, slice(0, 3)),
+        (-0.001, None),
+        (1.001, None),
+        (None, None),
+        (np.nan, None),
+        (np.inf, None),
+    ],
+)
+def test_onset_rows_include_exact_recorded_sample(onset, expected):
+    from gridwaveforms.timebase import onset_window_rows
+
+    timestamps = np.arange(9) / 8
+    rows = onset_window_rows(timestamps, onset, 3)
+    assert rows == expected

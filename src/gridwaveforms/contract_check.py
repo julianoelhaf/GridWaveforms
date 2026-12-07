@@ -222,6 +222,9 @@ def validate_window_set(
     # 7) y.parquet primitives
     if check_y and files["y"].is_file():
         problems.extend(_check_y(files["y"], n, contract))
+        timing = meta.get("timing")
+        if isinstance(timing, dict) and timing.get("mode") == "onset_anchored":
+            problems.extend(_check_onset_labels(files["y"]))
 
     return problems
 
@@ -331,3 +334,42 @@ def _check_y(y_path: Path, n: int | None, contract: dict) -> list[str]:
             if unknown:
                 out.append(f"[C-Y-2] event_family values outside vocab: {sorted(unknown)}")
     return out
+
+
+def _check_onset_labels(y_path: Path) -> list[str]:
+    """Check fields that are required only for onset-anchored partitions."""
+    import numpy as np
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    columns = [
+        "sample_id", "window_idx", "window_start_sample",
+        "annotated_onset_time", "window_start_time",
+    ]
+    missing = set(columns) - set(pq.read_schema(y_path).names)
+    if missing:
+        return [f"[C-Y-4] onset labels missing required columns: {sorted(missing)}"]
+
+    labels = pd.read_parquet(y_path, columns=columns)
+    problems = []
+    ids = labels["sample_id"]
+    indices = labels["window_idx"]
+    if ids.isna().any() or ids.duplicated().any() or indices.isna().any() or not indices.eq(0).all():
+        problems.append("[C-Y-4] onset labels require one row per sample_id with window_idx=0")
+
+    samples = labels["window_start_sample"]
+    if not pd.api.types.is_integer_dtype(samples) or samples.isna().any() or samples.lt(0).any():
+        problems.append("[C-Y-4] window_start_sample must be a nonnegative integer")
+
+    onset = labels["annotated_onset_time"]
+    start = labels["window_start_time"]
+    if any(
+        not pd.api.types.is_float_dtype(times)
+        or not np.isfinite(times.to_numpy(dtype=np.float64, na_value=np.nan)).all()
+        for times in (onset, start)
+    ):
+        problems.append("[C-Y-4] onset and window start times must be finite floats")
+    elif start.lt(onset).any():
+        problems.append("[C-Y-4] window_start_time precedes annotated_onset_time")
+
+    return problems

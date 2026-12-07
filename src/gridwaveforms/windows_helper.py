@@ -83,7 +83,7 @@ def label_margin_s(sampling_frequency: float) -> float:
         )
     return 2.0 / fs
 from gridwaveforms.constants import TIME_OUTPUT_NAME
-from gridwaveforms.timing import resolve_timing, timing_suffix, uses_timing_options
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, timing_suffix, uses_timing_options, window_mode
 
 # ======================================
 # --- Helpers: family, fault type, phases
@@ -963,7 +963,8 @@ def generate_paths(
     if uses_timing_options(config):
         timing = resolve_timing(config)
         W = fmt(timing.window_seconds)
-        S = fmt(timing.step_seconds) + timing_suffix(timing)
+        step = "onset" if timing.mode == ONSET_ANCHORED else fmt(timing.step_seconds)
+        S = step + timing_suffix(timing)
     else:
         W = fmt(config.window_extraction.window_length)
         S = fmt(config.window_extraction.step_length_seconds)
@@ -984,9 +985,11 @@ def generate_paths(
     return X_path, y_path
 
 def _optimize_labels_df(df: pd.DataFrame) -> pd.DataFrame:
+    # Preserve the precision of recorded timestamps and annotations in onset windows.
+    keep_precision = {"annotated_onset_time", "window_start_time"} if "annotated_onset_time" in df else ()
     # Downcast to keep memory/file size small
     for col in df.columns:
-        if pd.api.types.is_bool_dtype(df[col]):
+        if col in keep_precision or pd.api.types.is_bool_dtype(df[col]):
             continue
         if pd.api.types.is_integer_dtype(df[col]):
             df[col] = pd.to_numeric(df[col], downcast="integer")
@@ -1019,7 +1022,7 @@ def _optimize_labels_df(df: pd.DataFrame) -> pd.DataFrame:
     # 1b) Identity / index integer columns: force a FIXED width so per-batch value ranges
     # don't yield int8-in-one-batch vs int16-in-another schema drift during combine
     # (the generic downcast above is value-range-dependent and therefore batch-dependent).
-    for col in ["sample_id", "window_idx", "result_id", "bus_a", "bus_b"]:
+    for col in ["sample_id", "window_idx", "window_start_sample", "result_id", "bus_a", "bus_b"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce").astype("int64")
 
@@ -1234,6 +1237,8 @@ def create_sliding_windows(
     extraction interval.
     """
     timing = resolve_timing(config)
+    if timing.mode == ONSET_ANCHORED:
+        raise ValueError("Use create_windows to extract onset_anchored windows.")
     period_of_interest = config.window_extraction.period_of_interest
     if period_of_interest <= 0:
         raise ValueError("period_of_interest must be greater than zero.")
@@ -1383,6 +1388,8 @@ def get_preprocessed_data(
     )
 
     list_of_sample_ids = []
+    seen_ids = set()
+    one_window_per_episode = window_mode(config) == ONSET_ANCHORED
     for file in list_of_files:
         try:
             sample_id = int(file.split("_")[0])
@@ -1391,6 +1398,10 @@ def get_preprocessed_data(
                 f"Could not infer sample_id from preprocessed filename: {file!r}. "
                 "Expected format like '0_sample_<topology>.pkl'."
             ) from exc
+        if one_window_per_episode:
+            if sample_id in seen_ids:
+                raise ValueError(f"Duplicate sample_id {sample_id} in preprocessed file {file!r}.")
+            seen_ids.add(sample_id)
         list_of_sample_ids.append(sample_id)
 
     for i in range(0, len(list_of_files), batch_size):

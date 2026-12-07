@@ -8,7 +8,7 @@ import pandas as pd
 import hydra
 
 from gridwaveforms.config import MainConfig
-from gridwaveforms.timing import resolve_timing, uses_timing_options
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, uses_timing_options, window_mode
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.windows.global_loader import GlobalWindowLoader
 from gridwaveforms.windows.local_loader import LocalViewWindowLoader
@@ -89,6 +89,12 @@ def _resolve_source(config: MainConfig, source: Optional[Source]) -> str:
     if source is None:
         source = getattr(config.training, "window_source", None) or "materialized"
 
+    if window_mode(config) == ONSET_ANCHORED:
+        if source == "episode_store":
+            raise ValueError("onset_anchored windows require materialized output from create_windows.")
+        if source in ("materialized", "auto"):
+            return "materialized"
+
     if source == "materialized":
         if episode_store_exists(config):
             logger.info(
@@ -123,7 +129,8 @@ def load_windowed_dataset(
     source:
         The default reads materialized windows. ``"auto"`` uses an episode store when one exists for this
         config and falls back to the materialized ``X_*.raw``. ``"materialized"``
-        and ``"episode_store"`` force one or the other.
+        and ``"episode_store"`` force one or the other. Onset-anchored recipes
+        use materialized windows and reject ``"episode_store"``.
 
     The two sources are interchangeable: the episode store is verified to
     reproduce the materialized windows byte for byte, with identical labels

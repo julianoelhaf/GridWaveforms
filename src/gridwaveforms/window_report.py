@@ -92,6 +92,10 @@ def generate_window_report(
 
     timing = resolve_timing(config)
     window_length_samples = timing.window_samples
+    step_info = (
+        f"- mode: `{timing.mode}` (one window per eligible episode)"
+        if timing.step_seconds is None else f"- step length: `{timing.step_seconds}` seconds"
+    )
 
     # Derive X shape from the metadata file (written by save_feature_metadata)
     # without mapping the raw data into memory.  Fall back to arithmetic from
@@ -134,7 +138,7 @@ def generate_window_report(
         f"- dataset directory: `{config.dataset.dataset_directory}`\n"
         f"- windows directory: `{os.path.dirname(X_path)}`\n"
         f"- window length: `{timing.window_seconds}` seconds\n"
-        f"- step length: `{timing.step_seconds}` seconds\n"
+        f"{step_info}\n"
         f"- X path: `{X_path}`\n"
         f"- y path: `{y_path}`\n"
         f"- report path: `{report_path}`"

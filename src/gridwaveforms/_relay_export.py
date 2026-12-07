@@ -19,7 +19,7 @@ import pandas as pd
 from filelock import FileLock
 
 from gridwaveforms.config import MainConfig
-from gridwaveforms.timing import resolve_timing
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, window_mode
 from gridwaveforms.contract_check import load_contract
 from gridwaveforms.io.feature_meta import load_feature_metadata, profile_name_descriptors, save_feature_metadata
 from gridwaveforms.local_view import (
@@ -42,6 +42,8 @@ logger = get_logger(__name__)
 # Config access (defensive: local_view group may not exist)
 # --------------------------------------------------------------------------- #
 def _get_local_view_cfg(config: MainConfig) -> Dict[str, Any]:
+    if window_mode(config) == ONSET_ANCHORED:
+        raise ValueError("For onset_anchored windows, use open_windows(...).relay(...) instead of relay export.")
     lv = getattr(config, "local_view", None)
     enabled = True
     channel_order = tuple(DEFAULT_CHANNEL_ORDER)

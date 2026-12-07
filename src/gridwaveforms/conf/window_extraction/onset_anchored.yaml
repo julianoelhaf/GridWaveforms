@@ -1,0 +1,8 @@
+defaults:
+  - default
+  - _self_
+mode: onset_anchored
+window_length: null
+window_cycles: 1.0
+step_length_seconds: null
+period_of_interest: null

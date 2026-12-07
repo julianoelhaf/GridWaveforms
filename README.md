@@ -56,6 +56,7 @@ The waveform is read on demand. The 64 rows cover a 10 ms window sampled at 6.4 
 | I want to… | Start here |
 | --- | --- |
 | Build labelled windows from PROTECT-90 episodes | [Prepare a partition](docs/guide.md#prepare-a-protect-90-partition) or [export six-channel relay windows](docs/guide.md#write-one-waveform-per-relay). |
+| Build one window from each annotated fault onset | [Onset-anchored windows](docs/window-timing.md#extract-one-window-from-an-annotated-onset). |
 | Open existing EvEMTBench windows | Use `open_windows` on a global partition and select a terminal. See the [format specification](contract/SPEC.md) and [reader compatibility checks](docs/validation.md). |
 | Inspect an RTE-format waveform CSV | Supply a physical channel map, native units, and sample rate. Specify the timestamp column if the CSV includes timestamps in seconds. [Field reader examples](docs/guide.md#field-waveform-previews) |
 | Inspect a SoCal field recording | Open one meter’s waveform capture with its native timestamps. [Field reader examples](docs/guide.md#field-waveform-previews) |

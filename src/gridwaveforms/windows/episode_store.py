@@ -59,7 +59,7 @@ import pandas as pd
 
 from gridwaveforms.constants import DEFAULT_STRIDE
 from gridwaveforms.timebase import crop_boundary_suffix
-from gridwaveforms.timing import resolve_timing, timing_suffix, uses_timing_options
+from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, timing_suffix, uses_timing_options
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.windows.local_view import _check_batch_allocation
 from gridwaveforms.windows.manifest import WINDOWING_VERSION
@@ -149,6 +149,8 @@ def compute_grid_params(
 
 def grid_params_from_config(config: Any) -> GridParams:
     timing = resolve_timing(config)
+    if timing.mode == ONSET_ANCHORED:
+        raise ValueError("onset_anchored windows require materialized output from create_windows.")
     return GridParams(timing.window_samples, timing.step_samples, timing.offset_samples)
 
 

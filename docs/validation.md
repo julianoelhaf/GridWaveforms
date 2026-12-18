@@ -84,6 +84,21 @@ python tools/check_benchmark_sweep.py DATA_ROOT SETTINGS_ROOT READER_ROOT NEW_OU
 Add `--pilot` to check DoubleLine episode 0 and one CigreMV training episode. For a single episode use `tools/check_benchmark_episode.py` with `--grid` set to `double_line`, `cigre_mv`, `testgrid_110kv`, or `ieee39`. The sweep prints JSON results and stores separate logs for each reader.
 
 
+## Crop rules for publication reproductions
+
+GridWaveforms defaults to `fitted_grid` for new runs. The historical producers listed below compare stored timestamps directly with the inclusive crop bounds. When rebuilding those recipes with GridWaveforms, use `window_extraction.crop_boundary=recorded_timestamps` and retain the study's original inputs, duration, stride, and split.
+
+| Publication or benchmark input | Crop rule and evidence |
+| --- | --- |
+| PROTECT-90 protection evaluation framework | **Verified for the 20 ms MLP reference.** The recorded-timestamp recipe reproduced the archived waveform, ordered labels, and fold assignments. All 207,506 stored 50 ms window starts also matched the corresponding 20 ms episode and window keys exactly. The 50 ms comparison verifies the common start grid. |
+| EUSIPCO measurement sparsity | **Verified against published caches.** The original producer compares recorded timestamps to the crop bounds. The recorded-timestamp backend matched the caches for 10, 20, 30, 40, and 50 ms windows. |
+| DPSP protection robustness | **Verified against archived inputs.** The original producer compares recorded timestamps to the crop bounds, and the GridWaveforms backend explicitly selects that rule. The baseline and 28 transformed conditions matched the archived waveform and label digests. |
+| Sim-to-real DFR | **Established from the original code.** The producer compares recorded timestamps to the crop bounds. Parity for the full published study inputs remains unverified. |
+| EPSR deep learning and other consumers of prepared windows | **Depends on the upstream partition.** The EPSR repository reads prepared windows. Use the archived partition and its producer revision to establish the crop rule for a particular result. |
+| EvEMTBench | **Verified for the 50 ms DoubleLine `adapt_grid` waveform and timing.** Re-extracting the affected episodes with the recorded-timestamp rule accounts for the complete waveform mismatch described above. The other reference grids, the `benchmark` partitions, and the multi-grid partitions remain unverified for raw rebuilds. |
+
+Some published window manifests predate the crop-rule field. For an unverified study, use the archived partition when available or compare a rebuild with the archived waveforms and timing before claiming exact reproduction.
+
 ## Repeat the checks
 
 * The [offline tutorial](guide.md) and `tests/integration/test_decision_window_example.py` exercise a fixed window length on both sides of inception.

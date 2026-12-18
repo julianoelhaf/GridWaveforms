@@ -17,7 +17,6 @@ dependencies = [
     "matplotlib",
     "numpy",
     "pandas",
-    "scikit-learn",
     "tqdm",
     "natsort",
     "pyarrow",
@@ -40,8 +39,9 @@ contract = ["jsonschema>=4.18"]
 # so it stays out of the base dependencies -- but note that gridwaveforms.data has
 # ALWAYS required it, while nothing declared it until now.
 ml = ["torch"]
+research = ["scikit-learn"]
 # Offline wheel tests run with the build backend installed in the test environment.
-dev = ["setuptools>=70.1", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18"]
+dev = ["setuptools>=70.1", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18", "scikit-learn"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }

@@ -49,7 +49,8 @@ class WindowedMemmapDataset(Dataset):
     **With splits (train/val/test)**
     --------------------------------
     Pass row indices from the dataset's published split when available. For a new
-    study on a single ordinary episode partition, group the labels by source episode:
+    study on a single ordinary episode partition, group the labels by source episode.
+    Install the ``research`` extra to run the example below with ``GroupKFold``.
 
     >>> from sklearn.model_selection import GroupKFold
     >>> groups = labels["sample_id"]  # labels is the row-aligned Parquet table

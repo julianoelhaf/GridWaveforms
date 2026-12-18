@@ -17,6 +17,12 @@ Use the benchmark's versioned split when one exists. EvEMTBench multi_grid evalu
 
 For a new study on one double-ended line-view partition, group the label rows by the parent simulation. Each `sample_id` identifies a particular line within the result. New line-view manifests identify the grouping columns in `parent_episode_columns`. Older line-view partitions already carry `graph_id` and `result_id` in their Parquet labels. With at least two simulations in the study, the following example assigns whole simulations to folds.
 
+Install the `research` extra from the GridWaveforms checkout to use `GroupKFold` in this example.
+
+```sh
+python -m pip install ".[research]"
+```
+
 ```python
 import json
 import pandas as pd

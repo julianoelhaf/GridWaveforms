@@ -20,6 +20,7 @@ from gridwaveforms.io.feature_meta import (
     build_channels_descriptor,
     load_feature_metadata,
 )
+from gridwaveforms.io.local_parquet import read_local_parquet
 from gridwaveforms.local_view import build_local_view_layout
 from gridwaveforms.io.window_timing import read_partition_timing
 from gridwaveforms.windows import local_view
@@ -105,7 +106,7 @@ class WindowSet:
     @cached_property
     def labels(self) -> pd.DataFrame:
         """Read the Parquet labels once, preserving the stored row order."""
-        return pd.read_parquet(self._labels_path).reset_index(drop=True)
+        return read_local_parquet(self._labels_path).reset_index(drop=True)
 
     def relay(self, cubicle: str, *, order: Order) -> RelayWindows:
         """Select exactly one cubicle. Each quantity uses phase order L1, L2, L3."""

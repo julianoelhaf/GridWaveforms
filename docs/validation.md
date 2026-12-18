@@ -99,6 +99,8 @@ GridWaveforms defaults to `fitted_grid` for new runs. The historical producers l
 
 Some published window manifests predate the crop-rule field. For an unverified study, use the archived partition when available or compare a rebuild with the archived waveforms and timing before claiming exact reproduction.
 
+For the verified DoubleLine `adapt_grid` raw rebuild, select `dataset=hv_double_line_110kv window_extraction=evemtbench_doubleline_50ms`. Use the original DoubleLine recordings and matching cleaned settings. The recipe pins the 50 ms window, 5 ms stride, 80 ms crop margin, and recorded-timestamp boundary. The PROTECT-90 20 ms MLP recipe and the EUSIPCO/DPSP GridWaveforms adapter pin the same crop rule in their respective reproduction code.
+
 ## Repeat the checks
 
 * The [offline tutorial](guide.md) and `tests/integration/test_decision_window_example.py` exercise a fixed window length on both sides of inception.

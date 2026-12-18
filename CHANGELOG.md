@@ -1,8 +1,12 @@
 # Software changes
 
-## Unreleased
+## 0.3.0rc7
 
+* Fix Windows window generation by releasing the temporary waveform memory map before renaming the file and releasing input batch mappings before cleanup.
 * Build one materialized window per annotated event with `window_extraction=onset_anchored`. The output records the annotation, first retained sample, timestamp, and effective duration.
+* Write sliding partitions with window contract 1.1.0 and onset-anchored partitions with contract 1.2.0. Existing contract 1.0 partitions remain readable.
+* Add EvEMTBench validation tools and document independent reader checks across eight published partitions. The validation covers full waveform hashes for two partitions and confirms the published DoubleLine `adapt_grid` waveform hash and timing after re-extracting the affected episodes from raw data.
+* Pin `recorded_timestamps` in the DoubleLine reproduction preset to match the published crop boundaries. New runs continue to default to `fitted_grid`.
 
 ## 0.3.0rc6
 

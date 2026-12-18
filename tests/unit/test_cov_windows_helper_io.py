@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 from types import SimpleNamespace
+from weakref import ref
 
 import numpy as np
 import pandas as pd
@@ -202,7 +203,7 @@ def test_save_windows_and_labels_raises_and_leaves_no_partial_batch(tmp_path):
 # --------------------------------------------------------------------------- #
 
 
-def test_combine_keeps_rows_aligned_across_batches_and_cleans_up(tmp_path):
+def test_combine_keeps_rows_aligned_across_batches_and_cleans_up(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     meta = _write_batches(cfg)
     # metadata out of order + an invalid batch that must be ignored
@@ -211,9 +212,27 @@ def test_combine_keeps_rows_aligned_across_batches_and_cleans_up(tmp_path):
                                              num_windows=99, window_length=L, num_features=F, valid=False)])],
         ignore_index=True,
     )
-    combine_windows_and_labels(cfg, meta)
-
     x_path, y_path = generate_paths(cfg)
+    memmap = np.memmap
+    replace = os.replace
+    mappings = {}
+
+    def track_mapping(filename, *args, **kwargs):
+        mapping = memmap(filename, *args, **kwargs)
+        mappings[os.fspath(filename)] = ref(mapping)
+        return mapping
+
+    def replace_unmapped_waveforms(source, destination):
+        if destination == x_path:
+            assert set(mappings) == {x_path + ".tmp", *meta.loc[meta["valid"], "X_path"]}
+            assert all(mapping() is None for mapping in mappings.values())
+        replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(np, "memmap", track_mapping)
+        patch.setattr(os, "replace", replace_unmapped_waveforms)
+        combine_windows_and_labels(cfg, meta)
+
     X = np.memmap(x_path, dtype=np.float32, mode="r", shape=(12, L, F))
     assert os.path.getsize(x_path) == 12 * L * F * 4
     assert list(X[:, 0, 0]) == list(range(12))  # batch 0 rows then batch 1 rows

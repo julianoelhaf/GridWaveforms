@@ -1134,12 +1134,15 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
 
             # X: mmap read
             X_batch = np.load(x_path, mmap_mode="r")
-            if X_batch.shape != (n, L, F):
-                raise ValueError(
-                    f"Shape mismatch for batch_id={row['batch_id']}: expected {(n, L, F)}, got {X_batch.shape}"
-                )
-
-            X_final[cursor : cursor + n, :, :] = X_batch.astype(np.float32, copy=False)
+            try:
+                if X_batch.shape != (n, L, F):
+                    raise ValueError(
+                        f"Shape mismatch for batch_id={row['batch_id']}: expected {(n, L, F)}, got {X_batch.shape}"
+                    )
+                X_final[cursor : cursor + n, :, :] = X_batch.astype(np.float32, copy=False)
+            finally:
+                # Windows cannot delete a batch file while it is mapped.
+                del X_batch
 
             # y: read + normalize schema
             y_chunk = pd.read_parquet(y_path)
@@ -1180,10 +1183,12 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
         if cursor != N:
             raise RuntimeError(f"Incomplete combine: wrote {cursor}/{N} windows.")
 
-        # flush/close
+        # Windows requires the mapping to be released before renaming the file.
         X_final.flush()
+        X_final = None
         if parquet_writer is not None:
             parquet_writer.close()
+            parquet_writer = None
 
         # atomic commit
         os.replace(tmp_X_path, final_X_path)
@@ -1202,10 +1207,6 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
         try:
             if parquet_writer is not None:
                 parquet_writer.close()
-        except Exception:
-            pass
-        try:
-            X_final.flush()
         except Exception:
             pass
         del X_final

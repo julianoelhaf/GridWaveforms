@@ -294,7 +294,7 @@ def _check_profile_names(
 
 
 def _check_y(y_path: Path, n: int | None, contract: dict) -> list[str]:
-    import pandas as pd
+    from gridwaveforms.io.local_parquet import read_local_parquet
 
     out: list[str] = []
     cols = contract["y_columns"]
@@ -304,7 +304,7 @@ def _check_y(y_path: Path, n: int | None, contract: dict) -> list[str]:
 
         present = set(pq.read_schema(y_path).names)
     except Exception:  # pragma: no cover - fallback
-        present = set(pd.read_parquet(y_path).columns)
+        present = set(read_local_parquet(y_path).columns)
     missing = [c for c in required if c not in present]
     if missing:
         out.append(f"[C-Y-1] y.parquet missing required columns: {missing}")
@@ -313,7 +313,7 @@ def _check_y(y_path: Path, n: int | None, contract: dict) -> list[str]:
     flag_cols = [c["name"] for c in cols["required"] if c.get("logical") == "int8"]
     need = [c for c in (flag_cols + ["event_type", "event_family"]) if c in present]
     if need:
-        df = pd.read_parquet(y_path, columns=need)
+        df = read_local_parquet(y_path, columns=need)
         if n is not None and len(df) != n:
             out.append(f"[C-Y-1] y rows={len(df)} != shape.n={n}")
         for c in flag_cols:
@@ -342,6 +342,8 @@ def _check_onset_labels(y_path: Path) -> list[str]:
     import pandas as pd
     import pyarrow.parquet as pq
 
+    from gridwaveforms.io.local_parquet import read_local_parquet
+
     columns = [
         "sample_id", "window_idx", "window_start_sample",
         "annotated_onset_time", "window_start_time",
@@ -350,7 +352,7 @@ def _check_onset_labels(y_path: Path) -> list[str]:
     if missing:
         return [f"[C-Y-4] onset labels missing required columns: {sorted(missing)}"]
 
-    labels = pd.read_parquet(y_path, columns=columns)
+    labels = read_local_parquet(y_path, columns=columns)
     problems = []
     ids = labels["sample_id"]
     indices = labels["window_idx"]

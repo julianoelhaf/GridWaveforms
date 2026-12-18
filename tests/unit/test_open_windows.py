@@ -4,10 +4,13 @@ import json
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
+from pyarrow import OSFile
 
 from gridwaveforms import open_windows, sidecars_for
 from gridwaveforms.io.feature_meta import build_channels_descriptor, save_feature_metadata
+from gridwaveforms.io.local_parquet import read_local_parquet
 from gridwaveforms.windows.manifest import feature_hash_from_meta
 
 
@@ -85,6 +88,28 @@ def test_open_windows_explicit_order_and_rows(partition, order, indices):
         windows.relay("1", order=order)
     with pytest.raises(RuntimeError, match="slice"):
         np.asarray(relay.x)
+
+
+def test_read_labels_uses_native_arrow_file_and_preserves_metadata(partition, monkeypatch):
+    raw, _ = partition
+    labels = pd.DataFrame(
+        {"sample_id": pd.array([8, 8, 5, None], dtype="Int64")}, index=[11, 12, 2, 3]
+    )
+    labels.attrs["source"] = "fixture"
+    labels.to_parquet(sidecars_for(raw)["y"])
+    read_table = pq.read_table
+    sources = []
+
+    def check_native_source(source, *args, **kwargs):
+        assert isinstance(source, OSFile)
+        sources.append(source)
+        return read_table(source, *args, **kwargs)
+
+    monkeypatch.setattr(pq, "read_table", check_native_source)
+    observed = open_windows(raw).labels
+    pd.testing.assert_frame_equal(observed, labels.reset_index(drop=True))
+    assert observed.attrs == labels.attrs
+    assert len(sources) == 1 and sources[0].closed
 
 
 def test_discovery_and_explicit_raw(partition):
@@ -187,13 +212,12 @@ def test_labels_load_on_first_access_and_relay_reads_bounded_regions(
 ):
     raw, expected = partition
     reads = []
-    read_parquet = pd.read_parquet
 
     def counted_read(path):
         reads.append(path)
-        return read_parquet(path)
+        return read_local_parquet(path)
 
-    monkeypatch.setattr(pd, "read_parquet", counted_read)
+    monkeypatch.setattr("gridwaveforms.reader.read_local_parquet", counted_read)
     windows = open_windows(raw)
     relay = windows.relay(windows.cubicles[1], order="current-first")
     assert reads == []

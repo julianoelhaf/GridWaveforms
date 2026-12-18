@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gridwaveforms"
-version = "0.3.0rc6"
+version = "0.3.0rc7"
 description = "Turn voltage and current recordings into decision windows for reproducible power-system fault and event analysis."
 readme = "README.md"
 authors = [{ name = "Julian Oelhaf", email = "julian.oelhaf@fau.de" }]

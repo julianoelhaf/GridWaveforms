@@ -58,6 +58,32 @@ python tools/check_synthetic_doubleline.py
 
 The check generates two synthetic terminals in a temporary directory, exports relay windows, then reopens the original DoubleLine partition through the pinned public benchmark reader. For each terminal it checks that the benchmark reader’s `local_view(i)` returns currents L1–L3 followed by voltages L1–L3. It builds the reference by physical channel name, checks both GridWaveforms relay orders, and compares the voltage-first export and its inherited labels to the source windows. It only needs network access for installation.
 
+## EvEMTBench published partition validation
+
+GridWaveforms `0.3.0rc6` at `c20d6a3` was evaluated with EvEMTBench revisions `8ab5cf16ba3ca5f5821a0d16d9b85d31ba7dd2ec` and `dd4ca215980f5fbca82e67b74f32e6abe86b38b2`. Both readers agreed on the array shape, channel order, and complete label table in each of the eight 50 ms partitions. The manifest, channel metadata, and label-file hashes matched the [published input digests](https://github.com/EvEMTBench/evemtbench-benchmark/blob/dd4ca215980f5fbca82e67b74f32e6abe86b38b2/src/evemtbench/data/input_digests.json) for all eight partitions. Full waveform hashes were verified for the DoubleLine and CigreMV `adapt_grid` partitions.
+
+| Grid | Windows in `adapt_grid` / `benchmark` | `adapt_grid` training episode IDs |
+| --- | ---: | --- |
+| DoubleLine | 229,977 / 25,323 | 0, 3, 4 |
+| CigreMV | 227,838 / 103,707 | 2, 3, 6 |
+| TestGrid110kV | 223,997 / 56,005 | 0, 3, 4 |
+| IEEE39 | 230,000 / 223,284 | 0, 1, 2 |
+
+For the 12 selected training episodes, rewindowing preserved the waveform values, channel order, and non-timing labels. Both reader revisions produced identical waveform and label files, and the relay exports matched the corresponding GridWaveforms views. Compared with the published inputs, the maximum start-time difference was 0.1192 µs and the maximum overlap-ratio difference was 1.1763e-6. Window durations matched exactly.
+
+A full raw rebuild of the DoubleLine `adapt_grid` partition with the default `fitted_grid` crop reproduced all 229,977 window keys in order, the channel order, and the non-timing labels. In 19 episodes, the default crop included a boundary sample whose recorded timestamp was just below the lower bound. This started 437 windows one sample earlier than the published inputs. Re-extracting those episodes with `window_extraction.crop_boundary=recorded_timestamps` and replacing only those windows in the hash calculation reproduced the published waveform SHA-256 exactly. All timing fields also matched after substitution. This check covers the DoubleLine partition and uses a targeted re-extraction of the affected episodes to verify the cause.
+
+### Run the four-grid sweep
+
+Use Python 3.12 with GridWaveforms and its `contract` extra installed. Place the two importable EvEMTBench packages, including their bundled splits and digest files, under `READER_ROOT/pinned` and `READER_ROOT/main`. Use the published window directories under `DATA_ROOT` and matching cleaned settings under `SETTINGS_ROOT/adapt_grid/<grid folder>/settings_clean.csv`. The output directory must be new.
+
+```sh
+python tools/check_benchmark_sweep.py DATA_ROOT SETTINGS_ROOT READER_ROOT NEW_OUTPUT
+```
+
+Add `--pilot` to check DoubleLine episode 0 and one CigreMV training episode. For a single episode use `tools/check_benchmark_episode.py` with `--grid` set to `double_line`, `cigre_mv`, `testgrid_110kv`, or `ieee39`. The sweep prints JSON results and stores separate logs for each reader.
+
+
 ## Repeat the checks
 
 * The [offline tutorial](guide.md) and `tests/integration/test_decision_window_example.py` exercise a fixed window length on both sides of inception.

@@ -42,6 +42,8 @@ jobs:
       - run: .venv/Scripts/python.exe -m pip install . pytest
       - run: .venv/Scripts/python.exe -c "from importlib.util import find_spec; assert find_spec('sklearn') is None"
       - run: .venv/Scripts/python.exe -m pytest -q tests/unit/test_cov_windows_helper_io.py -k test_combine
+      - name: Test direct waveform output and process interruption
+        run: .venv/Scripts/python.exe -m pytest -v tests/integration/test_direct_waveform_write.py
 
   downstream-reader:
     runs-on: ubuntu-latest

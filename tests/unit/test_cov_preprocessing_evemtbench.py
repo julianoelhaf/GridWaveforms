@@ -13,6 +13,7 @@ import os
 import re
 import tarfile
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -394,6 +395,40 @@ def test_process_files_sequentially_full_run(tmp_path, no_shard_env):
     ]
     # extracted directory removed once the tar exists
     assert not (tmp_path / "pre" / "IEEE39BusSystem").exists()
+
+
+def test_sequential_header_cache_preserves_pickle_bytes(tmp_path, no_shard_env, monkeypatch):
+    second_line = "Cub_5\\pex_MainBus11_MainLn11-12"
+    original = csv_text(tops=(LINE_TOP, second_line))
+    changed_values = original.replace("1.0,0,", "1.0,900,", 1)
+    reordered = csv_text(tops=(second_line, LINE_TOP))
+    data = _stage(
+        tmp_path, n_good=0, extra={
+            "result1.csv": original,
+            "result2.csv": changed_values,
+            "result3.csv": reordered,
+            "result4.csv": original,
+        },
+    ) / "data"
+    cfg = make_cfg(tmp_path)
+    expected = {}
+    for source in sorted(data.glob("*.csv")):
+        name = ev.get_output_file_name(source.name, TOPO)
+        destination = tmp_path / name
+        assert ev.process_file(source, destination, cfg) == "written"
+        expected[name] = destination.read_bytes()
+    assert expected[f"1_sample_{TOPO}.pkl"] != expected[f"2_sample_{TOPO}.pkl"]
+    assert pd.read_pickle(tmp_path / f"3_sample_{TOPO}.pkl").columns[1] == "Bus_11_Line_11-12_Isec_L1_A"
+
+    resolve = Mock(wraps=ev._standardized_column_names)
+    monkeypatch.setattr(ev, "_standardized_column_names", resolve)
+    ev.process_files_sequentially(cfg)
+
+    assert resolve.call_count == 2
+    with tarfile.open(tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar") as archive:
+        for name, payload in expected.items():
+            with archive.extractfile(f"preprocessed_data/{name}") as member:
+                assert member.read() == payload
 
 
 def test_process_files_sequentially_valid_tar_short_circuits(tmp_path, no_shard_env):

@@ -12,6 +12,7 @@ import os
 import re
 import tarfile
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -272,6 +273,40 @@ def test_process_files_sequentially_builds_tar_and_cleans_up(tmp_path):
         f"preprocessed_data/2_sample_{TOPO}.pkl",
     ]
     assert not (tmp_path / "pre" / RAW).exists()
+
+
+def test_sequential_header_cache_preserves_pickle_bytes(tmp_path, monkeypatch):
+    second_line = "Cub_5\\pex_MainBus11_MainLn11-12"
+    original = csv_text(tops=(LINE_TOP, second_line))
+    changed_values = original.replace("1.0,0,", "1.0,900,", 1)
+    reordered = csv_text(tops=(second_line, LINE_TOP))
+    data = _stage(
+        tmp_path, {
+            "result1.csv": original,
+            "result2.csv": changed_values,
+            "result3.csv": reordered,
+            "result4.csv": original,
+        },
+    ) / "data"
+    cfg = make_cfg(tmp_path)
+    expected = {}
+    for source in sorted(data.glob("*.csv")):
+        name = cg.get_output_file_name(source.name, TOPO)
+        destination = tmp_path / name
+        cg.process_file(source, destination, cfg)
+        expected[name] = destination.read_bytes()
+    assert expected[f"1_sample_{TOPO}.pkl"] != expected[f"2_sample_{TOPO}.pkl"]
+    assert pd.read_pickle(tmp_path / f"3_sample_{TOPO}.pkl").columns[1] == "Bus_11_Line_11-12_Isec_L1_A"
+
+    resolve = Mock(wraps=cg._standardized_column_names)
+    monkeypatch.setattr(cg, "_standardized_column_names", resolve)
+    cg.process_files_sequentially(cfg)
+
+    assert resolve.call_count == 2
+    with tarfile.open(tmp_path / "pre" / f"{RAW}_preprocessed.tar") as archive:
+        for name, payload in expected.items():
+            with archive.extractfile(f"preprocessed_data/{name}") as member:
+                assert member.read() == payload
 
 
 def test_process_files_sequentially_skips_existing_and_keeps_dir_without_tar(tmp_path):

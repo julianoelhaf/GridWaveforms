@@ -2,6 +2,7 @@
 import re
 import os
 import tarfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Union
@@ -13,6 +14,9 @@ from gridwaveforms.constants import OUTPUT_NAME_TEMPLATE
 from gridwaveforms.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+RawHeader = tuple[tuple[str, str], ...]
+ColumnNameLookup = Callable[[RawHeader], tuple[str, ...]]
 
 @dataclass
 class ValidationResult:

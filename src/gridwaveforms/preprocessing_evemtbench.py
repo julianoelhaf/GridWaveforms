@@ -23,6 +23,7 @@ import re
 import shutil
 import sys
 import tarfile
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Iterable, List, Tuple
 
@@ -32,6 +33,8 @@ from tqdm import tqdm
 from gridwaveforms.config import MainConfig
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.preprocessing_helper import (
+    ColumnNameLookup,
+    RawHeader,
     atomic_to_pickle,
     create_tar_archive,
     make_output_name,
@@ -392,29 +395,23 @@ def _parse_pf_subheader(
     return quantity_map[qty_raw], phase_map[phase_raw], str(unit)
 
 
-def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
-    """Convert two-row EvEMTBench headers to the shared flat column convention."""
-    if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
-        raise ValueError("EvEMTBench preprocessing expects a 2-level MultiIndex header.")
-
+def _standardized_column_names(header: RawHeader, config: MainConfig) -> tuple[str, ...]:
     time_top_clean = to_str_clean(config.dataset.time_top_label)
     time_sub_clean = to_str_clean(config.dataset.expected_name)
     feeder_regex = re.compile(config.dataset.feeder_regex)
     sub_regex = re.compile(config.dataset.sub_regex)
 
     new_cols: List[str] = []
-    raw_trace: List[Tuple[str, str, str, str, str]] = []
 
-    for top, sub in df.columns:
+    for top, sub in header:
         top_clean = to_str_clean(top)
         sub_clean = to_str_clean(sub)
 
         if top_clean == time_top_clean and sub_clean == time_sub_clean:
             new_cols.append(TIME_OUTPUT_NAME)
-            raw_trace.append((top_clean, sub_clean, "time", "time", "time"))
             continue
 
-        bus, ftype, fid, raw_element = _parse_feeder_ieee39(
+        bus, ftype, fid, _ = _parse_feeder_ieee39(
             top_label=top_clean,
             regex=feeder_regex,
             config=config,
@@ -426,7 +423,6 @@ def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
         )
         out_name = make_output_name(ftype, fid, bus, qty, phase, unit)
         new_cols.append(out_name)
-        raw_trace.append((top_clean, sub_clean, raw_element, ftype, fid))
 
     if len(new_cols) != len(set(new_cols)):
         duplicates = sorted({c for c in new_cols if new_cols.count(c) > 1})
@@ -434,10 +430,21 @@ def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
             "Standardized EvEMTBench column names are not unique. First duplicates: "
             f"{duplicates[:20]}"
         )
+    return tuple(new_cols)
 
+
+def standardize_columns(
+    df: pd.DataFrame, config: MainConfig, *, column_names: ColumnNameLookup | None = None
+) -> pd.DataFrame:
+    """Convert two-row EvEMTBench headers to the shared flat column convention."""
+    if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
+        raise ValueError("EvEMTBench preprocessing expects a 2-level MultiIndex header.")
+
+    header = tuple(df.columns)
+    names = _standardized_column_names(header, config) if column_names is None else column_names(header)
     out = df.copy()
-    out.columns = pd.Index(new_cols, dtype=str)
-    logger.debug("Standardized %d EvEMTBench columns.", len(new_cols))
+    out.columns = pd.Index(names, dtype=str)
+    logger.debug("Standardized %d EvEMTBench columns.", len(names))
     return out
 
 
@@ -446,7 +453,13 @@ def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
-def process_file(input_file_path: str | Path, output_file_path: str | Path, config: MainConfig) -> str:
+def process_file(
+    input_file_path: str | Path,
+    output_file_path: str | Path,
+    config: MainConfig,
+    *,
+    column_names: ColumnNameLookup | None = None,
+) -> str:
     """Preprocess a single EvEMTBench CSV file.
 
     Returns a status string for caller-side tallying:
@@ -480,7 +493,7 @@ def process_file(input_file_path: str | Path, output_file_path: str | Path, conf
         )
         return "invalid"
 
-    standardized_df = standardize_columns(df, config)
+    standardized_df = standardize_columns(df, config, column_names=column_names)
     atomic_to_pickle(standardized_df, output_file_path)
     logger.debug("Wrote preprocessed EvEMTBench pickle: %s", output_file_path)
     return "written"
@@ -584,6 +597,8 @@ def process_files_sequentially(config: MainConfig) -> None:
     n_files = len(files)
     progress_every = 200
     counts = {"written": 0, "skipped_existing": 0, "invalid": 0, "read_error": 0}
+    # A run uses one dataset configuration. Cache only the ordered header and names.
+    column_names = lru_cache(maxsize=32)(partial(_standardized_column_names, config=config))
     for i, input_path in enumerate(
         tqdm(files, desc="Preprocessing EvEMTBench", disable=not sys.stdout.isatty()), start=1
     ):
@@ -592,7 +607,7 @@ def process_files_sequentially(config: MainConfig) -> None:
             logger.debug("Skipping already processed EvEMTBench file: %s", output_path)
             counts["skipped_existing"] += 1
         else:
-            counts[process_file(input_path, output_path, config)] += 1
+            counts[process_file(input_path, output_path, config, column_names=column_names)] += 1
         if i % progress_every == 0 or i == n_files:
             logger.info("[evemtbench] Progress: %d/%d files processed", i, n_files)
 

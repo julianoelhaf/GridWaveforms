@@ -1,6 +1,7 @@
 """Build and inspect one synthetic, two-terminal fault episode on a laptop."""
 
 import argparse
+from importlib.util import find_spec
 from pathlib import Path
 
 from hydra import compose, initialize_config_module
@@ -66,7 +67,8 @@ def build_example(directory: Path) -> Path:
     return Path(path)
 
 
-def inspect(path: Path) -> None:
+def inspect(path: Path, *, plot: bool = False) -> None:
+    """Print the decision table and optionally save the waveform plot."""
     from gridwaveforms.contract_check import sidecars_for
 
     meta = load_feature_metadata(path)
@@ -83,6 +85,10 @@ def inspect(path: Path) -> None:
     ].copy()
     near["decision_ms_after_onset"] = (1000 * (near["dt_start"] + 0.010)).round(2)
     print(near.to_string(index=False))
+    print(f"Window array: {path}")
+    if not plot:
+        return
+
     from matplotlib.figure import Figure
     from matplotlib.ticker import FuncFormatter
 
@@ -125,13 +131,16 @@ def inspect(path: Path) -> None:
         axis.spines[:].set_visible(False)
         axis.tick_params(colors=muted, length=0, pad=5)
     figure.savefig(path.parent / "decision-window.png", dpi=160)
-    print(f"Window array: {path}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="new directory for example files")
-    inspect(build_example(parser.parse_args().directory))
+    parser.add_argument("--plot", action="store_true", help="save decision-window.png (requires the plot extra)")
+    args = parser.parse_args()
+    if args.plot and find_spec("matplotlib") is None:
+        parser.error('Install the plot extra with python -m pip install ".[plot]" to use --plot.')
+    inspect(build_example(args.directory), plot=args.plot)
 
 
 if __name__ == "__main__":

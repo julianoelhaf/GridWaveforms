@@ -2,7 +2,7 @@
 
 ## Inspect one sample
 
-Install the contract extra and run `python -m gridwaveforms.example first-episode` in an empty workspace. The example writes a two-terminal episode and uses the production window builder. Open `first-episode/windows/PROTECT-90/decision-window.png`. The marker at zero is fault inception. The decision at +5 ms uses the interval starting at −5 ms. Inspect the neighboring rows in the console to see how the same window length produces different targets.
+Install the contract extra and run `python -m gridwaveforms.example first-episode` in an empty workspace. The example writes a two-terminal episode and uses the production window builder. In the console table, the decision at +5 ms uses the interval starting at −5 ms. Inspect the neighboring rows to see how the same window length produces different targets.
 
 ```python
 from gridwaveforms import open_windows
@@ -15,6 +15,17 @@ print(windows.labels.iloc[15][["sample_id", "dt_start", "status"]])
 ```
 
 The global array has axes (window, time sample, source channel). Open a specific global `X_*.raw` file when a directory contains several window geometries. Inspect `windows.cubicles` and select the exact measurement terminal for your study. Multiple cubicles can share one bus. The relay view gathers the requested rows when you index `relay.x`. Choose `order="voltage-first"` for the persisted writer's default order. Preserve the order alongside the model checkpoint so its inputs have the same physical meaning at inference.
+
+### Plot the example
+
+Run the example with `--plot` and a fresh output directory to write the PNG.
+
+```sh
+python -m pip install ".[contract,plot]"
+python -m gridwaveforms.example plotted-episode --plot
+```
+
+Open `plotted-episode/windows/PROTECT-90/decision-window.png`. The marker at zero is fault inception.
 
 ## Prepare a PROTECT-90 partition
 

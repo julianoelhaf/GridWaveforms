@@ -26,7 +26,7 @@ python -m pip install ".[contract]"
 python -m gridwaveforms.example first-episode
 ```
 
-The example writes 31 windows under `first-episode/windows/PROTECT-90`. In a Python session from the checkout root, open the partition and read the first window that includes the fault onset.
+The example prints a decision table and writes 31 windows under `first-episode/windows/PROTECT-90`. For the optional PNG, see [Plot the example](docs/guide.md#plot-the-example). In a Python session from the checkout root, open the partition and read the first window that includes the fault onset.
 
 ```python
 from gridwaveforms import open_windows

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: "3.12"
-      - run: python -m pip install ".[dev,ml]"
+      - run: python -m pip install ".[dev,ml,plot]"
       - run: python tools/check_credits.py --event "$GITHUB_EVENT_PATH"
       - run: python -m pytest -q
 
@@ -40,7 +40,7 @@ jobs:
           python-version: "3.12"
       - run: python -m venv .venv
       - run: .venv/Scripts/python.exe -m pip install . pytest
-      - run: .venv/Scripts/python.exe -c "from importlib.util import find_spec; assert find_spec('sklearn') is None"
+      - run: .venv/Scripts/python.exe -c "from importlib.util import find_spec; assert all(find_spec(name) is None for name in ('sklearn', 'scipy', 'matplotlib'))"
       - run: .venv/Scripts/python.exe -m pytest -q tests/unit/test_cov_windows_helper_io.py -k test_combine
       - name: Test direct waveform output and process interruption
         run: .venv/Scripts/python.exe -m pytest -v tests/integration/test_direct_waveform_write.py
@@ -129,6 +129,7 @@ jobs:
             (
               cd "$work"
               unset PYTHONPATH
+              env/bin/python -c "from importlib.util import find_spec; assert all(find_spec(name) is None for name in ('sklearn', 'scipy', 'matplotlib'))"
               env/bin/python -m gridwaveforms.example demo
               env/bin/python -m gridwaveforms.timing_example timing-study
               env/bin/python -m gridwaveforms.create_local_windows dataset=protect90 +local_view=default \
@@ -168,5 +169,5 @@ jobs:
           work=$(mktemp -d)
           tar -xzf "$RUNNER_TEMP"/distributions/*.tar.gz -C "$work"
           cd "$work"/gridwaveforms-*/
-          python -m pip install ".[dev,ml]"
+          python -m pip install ".[dev,ml,plot]"
           PYTHONPATH="$PWD/src" python -m pytest -q

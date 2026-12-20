@@ -14,7 +14,6 @@ requires-python = ">=3.10"
 dependencies = [
     "filelock>=3.12",
     "hydra-core",
-    "matplotlib",
     "numpy",
     "pandas",
     "tqdm",
@@ -39,6 +38,7 @@ contract = ["jsonschema>=4.18"]
 # so it stays out of the base dependencies -- but note that gridwaveforms.data has
 # ALWAYS required it, while nothing declared it until now.
 ml = ["torch"]
+plot = ["matplotlib"]
 research = ["scikit-learn"]
 # Offline wheel tests run with the build backend installed in the test environment.
 dev = ["setuptools>=70.1", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18", "scikit-learn"]

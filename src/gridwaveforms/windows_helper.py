@@ -3,6 +3,7 @@ import logging
 import math
 import os
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from time import time
 from typing import (
     Dict,
@@ -1053,9 +1054,13 @@ def _optimize_labels_df(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) -> None:
+def combine_windows_and_labels(
+    config: MainConfig, metadata_df: pd.DataFrame, *, staged_waveforms: Path | None = None
+) -> None:
     """
     Stream-combine batches into one memmap (X) and Parquet (y), using pre-collected metadata.
+
+    If staged_waveforms is supplied, merge only labels and promote the prepared raw file.
 
     Expects metadata_df columns:
       ['batch_id','X_path','y_path','num_windows','window_length','num_features','valid']
@@ -1101,18 +1106,23 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
     final_X_path, final_y_path = generate_paths(config)
     os.makedirs(os.path.dirname(final_X_path), exist_ok=True)
 
-    tmp_X_path = final_X_path + ".tmp"
+    tmp_X_path = final_X_path + ".tmp" if staged_waveforms is None else staged_waveforms
     tmp_y_path = final_y_path + ".tmp"
 
     # Start clean, but keep the existing final X/y: they are only replaced by the atomic
     # os.replace below once the new ones are complete.
-    for p in (tmp_X_path, tmp_y_path):
+    temporary_paths = (tmp_X_path, tmp_y_path) if staged_waveforms is None else (tmp_y_path,)
+    for p in temporary_paths:
         if os.path.exists(p):
             os.remove(p)
 
     logger.info(f"Final X shape → (N={N}, L={L}, F={F})")
 
-    X_final = np.memmap(tmp_X_path, dtype=np.float32, mode="w+", shape=(N, L, F))
+    X_final = None
+    if staged_waveforms is None:
+        X_final = np.memmap(tmp_X_path, dtype=np.float32, mode="w+", shape=(N, L, F))
+    elif staged_waveforms.stat().st_size != N * L * F * np.dtype(np.float32).itemsize:
+        raise ValueError("Staged waveform length disagrees with batch metadata.")
 
     parquet_writer: pq.ParquetWriter | None = None
     expected_schema: pa.Schema | None = None
@@ -1132,17 +1142,18 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
                     f"Missing batch files for batch_id={row['batch_id']}: {x_path}, {y_path}"
                 )
 
-            # X: mmap read
-            X_batch = np.load(x_path, mmap_mode="r")
-            try:
-                if X_batch.shape != (n, L, F):
-                    raise ValueError(
-                        f"Shape mismatch for batch_id={row['batch_id']}: expected {(n, L, F)}, got {X_batch.shape}"
-                    )
-                X_final[cursor : cursor + n, :, :] = X_batch.astype(np.float32, copy=False)
-            finally:
-                # Windows cannot delete a batch file while it is mapped.
-                del X_batch
+            if X_final is not None:
+                # X: mmap read
+                X_batch = np.load(x_path, mmap_mode="r")
+                try:
+                    if X_batch.shape != (n, L, F):
+                        raise ValueError(
+                            f"Shape mismatch for batch_id={row['batch_id']}: expected {(n, L, F)}, got {X_batch.shape}"
+                        )
+                    X_final[cursor : cursor + n, :, :] = X_batch.astype(np.float32, copy=False)
+                finally:
+                    # Windows cannot delete a batch file while it is mapped.
+                    del X_batch
 
             # y: read + normalize schema
             y_chunk = pd.read_parquet(y_path)
@@ -1184,8 +1195,9 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
             raise RuntimeError(f"Incomplete combine: wrote {cursor}/{N} windows.")
 
         # Windows requires the mapping to be released before renaming the file.
-        X_final.flush()
-        X_final = None
+        if X_final is not None:
+            X_final.flush()
+            X_final = None
         if parquet_writer is not None:
             parquet_writer.close()
             parquet_writer = None
@@ -1213,7 +1225,7 @@ def combine_windows_and_labels(config: MainConfig, metadata_df: pd.DataFrame) ->
 
         # best-effort cleanup of tmp files on failure (after a successful commit they
         # have been renamed away; an older final X/y is left untouched)
-        for tmp in (tmp_X_path, tmp_y_path):
+        for tmp in temporary_paths:
             if os.path.exists(tmp):
                 try:
                     os.remove(tmp)

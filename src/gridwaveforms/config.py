@@ -224,6 +224,8 @@ class MainConfig:
     training: TrainingConfig
     window_extraction: WindowExtractionConfig
 
+    direct_waveform_write: bool = False
+
     # Optional groups. They may not exist in all YAML configs.
     tracking: TrackingConfig = field(
         default_factory=lambda: TrackingConfig(

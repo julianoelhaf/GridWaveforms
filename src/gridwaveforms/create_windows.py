@@ -6,14 +6,16 @@ from time import time
 from typing import List, Optional, Tuple
 
 import hydra
+from filelock import FileLock
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
 from gridwaveforms.config import MainConfig
+from gridwaveforms.direct_waveforms import DirectWaveforms
 from gridwaveforms.timebase import check_sampling_frequency, onset_window_rows
-from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, uses_timing_options, window_mode
+from gridwaveforms.timing import ONSET_ANCHORED, WindowTiming, resolve_timing, uses_timing_options, window_mode
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.families import dataset_family
 from gridwaveforms.io.feature_meta import load_feature_metadata, save_feature_metadata
@@ -96,6 +98,8 @@ def batch_cache_key(config: MainConfig, *, input_fingerprint: str) -> str:
     if fingerprint.get("contract_version") == "1.1.0" and not uses_timing_options(config):
         fingerprint["contract_version"] = "1.0.0"
     fingerprint["batch_size"] = config.batch_size
+    if getattr(config, "direct_waveform_write", False):
+        fingerprint["direct_waveform_write"] = True
     return fingerprint_key(fingerprint)
 
 
@@ -516,15 +520,22 @@ def create_windows(config: MainConfig) -> None:
     """
     _validate_config(config)
     timing = resolve_timing(config)
-    start_time = time()
-
-    # Track canonical feature order across all episodes
-    feature_names: list[str] | None = None
-
     dataset_dir = config.dataset.dataset_directory
     if not dataset_dir or not os.path.exists(dataset_dir):
         logger.error("Dataset directory does not exist: %s", dataset_dir)
         return
+    if getattr(config, "direct_waveform_write", False) and not getattr(config, "cleanup_batches", True):
+        raise ValueError("direct_waveform_write requires cleanup_batches because it writes no waveform batch files.")
+    x_path, y_path = generate_paths(config)
+    with FileLock(f"{x_path}.writer.lock", timeout=0):
+        _create_windows(config, x_path, y_path, timing)
+
+
+def _create_windows(
+    config: MainConfig, X_combined_path: str, y_combined_path: str, timing: WindowTiming
+) -> None:
+    start_time = time()
+    feature_names: list[str] | None = None
 
     topology = config.dataset.topology
     family = dataset_family(topology)
@@ -543,7 +554,6 @@ def create_windows(config: MainConfig) -> None:
     # ----------------------------
     # Combined output paths
     # ----------------------------
-    X_combined_path, y_combined_path = generate_paths(config)
     manifest_path, done_path = get_manifest_paths(X_combined_path)
 
     # Labels and the input fingerprint decide whether an existing window set is reusable.
@@ -672,7 +682,12 @@ def create_windows(config: MainConfig) -> None:
     metadata_rows: list[dict] = []
     processed_batch_ids: set[int] = set()
 
-    if os.path.exists(metadata_path):
+    direct = None
+    if getattr(config, "direct_waveform_write", False):
+        direct = DirectWaveforms(Path(X_combined_path), config, run_key)
+        metadata_rows = direct.resume_rows()
+        processed_batch_ids = {row["batch_id"] for row in metadata_rows}
+    elif os.path.exists(metadata_path):
         try:
             prev_df = pd.read_csv(metadata_path, dtype={"skipped_sample_ids": str})
             metadata_rows, processed_batch_ids = _filter_resumable_metadata(prev_df)
@@ -761,7 +776,7 @@ def create_windows(config: MainConfig) -> None:
             X_batch_path = os.path.join(output_dir, X_filename)
             y_batch_path = os.path.join(output_dir, y_filename)
 
-            if os.path.exists(X_batch_path) and os.path.exists(y_batch_path):
+            if direct is None and os.path.exists(X_batch_path) and os.path.exists(y_batch_path):
                 try:
                     X_batch = np.load(X_batch_path, mmap_mode="r")
                     y_rows, y_ids = _read_batch_label_ids(y_batch_path)
@@ -821,20 +836,21 @@ def create_windows(config: MainConfig) -> None:
                 pbar.update(len(batch_dfs))
                 continue
 
-            save_windows_and_labels(
-                window_data, window_labels, config, batch_id=batch_id, run_key=run_key
+            row = _batch_row(
+                batch_id=batch_id,
+                X_path=X_batch_path if direct is None else str(direct.stage),
+                y_path=y_batch_path,
+                shape=tuple(window_data.shape),
+                batch_ids=batch_ids,
+                windowed_ids=_window_label_ids(window_labels, batch_ids),
             )
-
-            metadata_rows.append(
-                _batch_row(
-                    batch_id=batch_id,
-                    X_path=X_batch_path,
-                    y_path=y_batch_path,
-                    shape=tuple(window_data.shape),
-                    batch_ids=batch_ids,
-                    windowed_ids=_window_label_ids(window_labels, batch_ids),
+            if direct is None:
+                save_windows_and_labels(
+                    window_data, window_labels, config, batch_id=batch_id, run_key=run_key
                 )
-            )
+            else:
+                direct.append(window_data, window_labels, row)
+            metadata_rows.append(row)
             processed_batch_ids.add(batch_id)
             pbar.update(len(batch_dfs))
 
@@ -850,7 +866,11 @@ def create_windows(config: MainConfig) -> None:
     # ----------------------------
     # Combine
     # ----------------------------
-    combine_windows_and_labels(config, metadata_df)
+    if direct is None:
+        combine_windows_and_labels(config, metadata_df)
+    else:
+        combine_windows_and_labels(config, metadata_df, staged_waveforms=direct.stage)
+        direct.clear_checkpoint()
 
     # ----------------------------
     # Feature metadata + manifest commit

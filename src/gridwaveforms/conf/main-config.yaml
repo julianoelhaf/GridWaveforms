@@ -9,3 +9,4 @@ defaults:
   - data_sparsity: default
 
 batch_size: 500
+direct_waveform_write: false

@@ -39,6 +39,12 @@ applies to both materialized windows and episode stores. Their output filenames
 include the selected rule when using recorded timestamps, so both versions can
 be kept in the same workspace. Use the same setting when creating a relay export.
 
+### Direct waveform writing
+
+Add `direct_waveform_write=true` to a `python -m gridwaveforms.create_windows` command to use the direct writer. It stages the final raw waveform layout and checkpoints completed batches with their labels. The finished partition has the same layout as the default output.
+
+Rerun the same command with the same inputs to resume a stopped process. The writer discards uncheckpointed waveform bytes. If the process stopped after the waveform file was promoted but before the partition was marked complete, the writer rebuilds the partition. Use a single GridWaveforms version for each destination and leave batch cleanup enabled.
+
 ## Write one waveform per relay
 
 Run the two-terminal tutorial above first. Use the same workspace, window length and stride to select its global partition. The PROTECT-90 preset expects eight relays on a full recording. The tutorial contains two. For a partition with an unknown number of complete six-channel terminals, set `local_view.expected_num_relays=null` to infer the count.

@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import sys
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import List, Tuple
 
@@ -14,6 +15,8 @@ from tqdm import tqdm
 from gridwaveforms.config import MainConfig
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.preprocessing_helper import (
+    ColumnNameLookup,
+    RawHeader,
     atomic_to_pickle,
     create_tar_archive,
     make_output_name,
@@ -180,12 +183,7 @@ def parse_cigre_sub_label(
     return qty, phase, unit
 
 
-def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
-    if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
-        raise ValueError(
-            "[standardize_columns] Expected a 2-level MultiIndex header."
-        )
-
+def _standardized_column_names(header: RawHeader, config: MainConfig) -> tuple[str, ...]:
     time_top_clean = to_str_clean(config.dataset.time_top_label)
     time_sub_clean = to_str_clean(config.dataset.expected_name)
 
@@ -194,7 +192,7 @@ def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
 
     new_cols: List[str] = []
 
-    for top, sub in df.columns:
+    for top, sub in header:
         top_clean = to_str_clean(top)
         sub_clean = to_str_clean(sub)
 
@@ -227,9 +225,19 @@ def standardize_columns(df: pd.DataFrame, config: MainConfig) -> pd.DataFrame:
         )
 
         new_cols.append(out_name)
+    return tuple(new_cols)
 
+
+def standardize_columns(
+    df: pd.DataFrame, config: MainConfig, *, column_names: ColumnNameLookup | None = None
+) -> pd.DataFrame:
+    if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
+        raise ValueError("[standardize_columns] Expected a 2-level MultiIndex header.")
+
+    header = tuple(df.columns)
+    names = _standardized_column_names(header, config) if column_names is None else column_names(header)
     out = df.copy()
-    out.columns = pd.Index(new_cols, dtype=str)
+    out.columns = pd.Index(names, dtype=str)
 
     out = out.apply(pd.to_numeric, errors="coerce")
 
@@ -246,6 +254,8 @@ def process_file(
     input_file_path: Path,
     output_file_path: Path,
     config: MainConfig,
+    *,
+    column_names: ColumnNameLookup | None = None,
 ) -> None:
     try:
         df = pd.read_csv(
@@ -271,7 +281,7 @@ def process_file(
         )
         return
 
-    standardized_df = standardize_columns(df, config)
+    standardized_df = standardize_columns(df, config, column_names=column_names)
     output_file_path.parent.mkdir(parents=True, exist_ok=True)
     atomic_to_pickle(standardized_df, output_file_path)
 
@@ -333,6 +343,7 @@ def process_files_sequentially(config: MainConfig) -> None:
 
     logger.info("Found %d input files in %s", len(files), raw_data_dir)
     logger.info("Preprocessed data directory: %s", preprocessed_data)
+    column_names = lru_cache(maxsize=32)(partial(_standardized_column_names, config=config))
 
     for file in tqdm(files, desc="Processing CigreMVGrid", disable=not sys.stdout.isatty()):
         input_file_path = raw_data_dir / file
@@ -342,7 +353,7 @@ def process_files_sequentially(config: MainConfig) -> None:
             logger.info("Skipping existing file: %s", output_file_path)
             continue
 
-        process_file(input_file_path, output_file_path, config)
+        process_file(input_file_path, output_file_path, config, column_names=column_names)
 
     content_paths: list[str] = []
 

@@ -15,7 +15,7 @@ from tqdm import tqdm
 from gridwaveforms.config import MainConfig
 from gridwaveforms.direct_waveforms import DirectWaveforms
 from gridwaveforms.timebase import check_sampling_frequency, onset_window_rows
-from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, uses_timing_options, window_mode
+from gridwaveforms.timing import ONSET_ANCHORED, WindowTiming, resolve_timing, uses_timing_options, window_mode
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.families import dataset_family
 from gridwaveforms.io.feature_meta import load_feature_metadata, save_feature_metadata
@@ -519,6 +519,7 @@ def create_windows(config: MainConfig) -> None:
       - Existence alone is never trusted (prevents partial/failed combine reuse).
     """
     _validate_config(config)
+    timing = resolve_timing(config)
     dataset_dir = config.dataset.dataset_directory
     if not dataset_dir or not os.path.exists(dataset_dir):
         logger.error("Dataset directory does not exist: %s", dataset_dir)
@@ -527,11 +528,12 @@ def create_windows(config: MainConfig) -> None:
         raise ValueError("direct_waveform_write requires cleanup_batches because it writes no waveform batch files.")
     x_path, y_path = generate_paths(config)
     with FileLock(f"{x_path}.writer.lock", timeout=0):
-        _create_windows(config, x_path, y_path)
+        _create_windows(config, x_path, y_path, timing)
 
 
-def _create_windows(config: MainConfig, X_combined_path: str, y_combined_path: str) -> None:
-    timing = resolve_timing(config)
+def _create_windows(
+    config: MainConfig, X_combined_path: str, y_combined_path: str, timing: WindowTiming
+) -> None:
     start_time = time()
     feature_names: list[str] | None = None
 

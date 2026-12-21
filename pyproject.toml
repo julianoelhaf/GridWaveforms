@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=70.1", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gridwaveforms"
-version = "0.3.0rc7"
+version = "0.3.0rc8"
 description = "Turn voltage and current recordings into decision windows for reproducible power-system fault and event analysis."
 readme = "README.md"
 authors = [{ name = "Julian Oelhaf", email = "julian.oelhaf@fau.de" }]
-license = { text = "BSD-3-Clause" }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 
 dependencies = [
@@ -23,7 +24,6 @@ dependencies = [
 
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
@@ -41,7 +41,7 @@ ml = ["torch"]
 plot = ["matplotlib"]
 research = ["scikit-learn"]
 # Offline wheel tests run with the build backend installed in the test environment.
-dev = ["setuptools>=70.1", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18", "scikit-learn"]
+dev = ["setuptools>=77.0.3", "wheel", "pytest", "pytest-cov", "pylint>=3.0,<4.0", "black", "isort", "mypy", "jsonschema>=4.18", "scikit-learn"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -83,4 +83,5 @@ skip_covered = false
 include_namespace_packages = true
 
 [tool.setuptools.package-data]
+"gridwaveforms" = ["reference/*.csv"]
 "gridwaveforms.conf" = ["*.yaml", "*/*.yaml"]

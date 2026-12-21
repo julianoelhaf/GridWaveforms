@@ -168,7 +168,7 @@ def test_label_columns_are_real_window_label_fields():
 def test_redirect_only_replaces_directory(tmp_path):
     p = str(tmp_path / "a" / "X_t.raw")
     assert ces._redirect(p, None) == p
-    assert ces._redirect(p, "/elsewhere") == "/elsewhere/X_t.raw"
+    assert Path(ces._redirect(p, "/elsewhere")) == Path("/elsewhere/X_t.raw")
 
 
 # --------------------------------------------------------------------------- #

@@ -23,7 +23,7 @@ Use the changelog to track API deprecations and migrations. Before changing a do
 
 ## Candidate scope
 
-GridWaveforms `0.3.0rc7` writes sliding partitions with window contract 1.1.0 and onset-anchored partitions with contract 1.2.0. Readers accept existing 1.0 partitions. The contract names the original PROTECT-90 and EvEMTBench-v0.2 window profiles. A profile name identifies a representation. Raw dataset releases and evaluation split releases have their own versions.
+GridWaveforms `0.3.0rc8` writes sliding partitions with window contract 1.1.0 and onset-anchored partitions with contract 1.2.0. Readers accept existing 1.0 partitions. The contract names the original PROTECT-90 and EvEMTBench-v0.2 window profiles. A profile name identifies a representation. Raw dataset releases and evaluation split releases have their own versions.
 
 | Source and user need | Public promise | Verification performed |
 |---|---|---|

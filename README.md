@@ -67,6 +67,32 @@ To build labelled windows from your own CSV, supply event annotations and prepar
 
 The quickstart selects a current-only view at one relay. Comparing it with the full voltage and current view reproduces the measurement choice in our data sparsity study, which asked whether a model could detect a fault and identify the faulted line when voltage measurements were missing. The standardized framework paper describes how to specify protection tasks and evaluate them. [Data sparsity study](https://cris.fau.de/publications/344222192/) · [Standardized framework](https://cris.fau.de/publications/369511919/) · [Papers and experiment protocols](docs/research.md)
 
+### Optional PROTECT-90 reference split
+
+This API requires GridWaveforms 0.3.0rc8. From the root of this source tree,
+install with `python -m pip install ".[contract]"` in a fresh Python 3.12
+environment. The split is independent of the window contract version.
+
+
+For [PROTECT-90 v1.0.0](https://doi.org/10.5281/zenodo.21109169), the bundled
+[reference assignment](https://github.com/julianoelhaf/protect90-dataset/tree/main/splits/v1)
+uses the same episodes across tasks and window lengths. Choose a fold from 0 to 4.
+Given a window label DataFrame `labels`, retain its original integer sample IDs.
+
+```python
+from gridwaveforms.splits import load_reference_split
+
+split = load_reference_split(dataset="PROTECT-90", version="v1", fold=0)
+masks = split.masks(labels["sample_id"])
+test_labels = labels.loc[masks["test"]]
+```
+
+Loading works offline. Pass `directory="path/to/protect90-dataset/splits/v1"` to
+check an external manifest and assignment against the pinned checksums. Pass
+`labels_path` with the original episode metadata CSV to regenerate and compare
+the assignment. Window generation and existing experiment protocols are unchanged.
+Credit the source dataset (CC BY 4.0) when using the derived assignment.
+
 ## Citation and development
 
 For a publication, cite the GridWaveforms version, the dataset release, and the study protocol. Record the measurement view, channel order, window duration, stride, and split so another researcher can reconstruct the inputs. [Software citation](CITATION.cff) · [How to cite a result](docs/research.md#how-to-cite-a-result)

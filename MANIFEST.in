@@ -9,4 +9,5 @@ include docs/images/decision-window.png
 include docs/images/gridwaveforms-*.svg
 recursive-include tools *.py
 recursive-include src/gridwaveforms/conf *.yaml
+include src/gridwaveforms/reference/protect90_v1.csv
 recursive-include tests *.py

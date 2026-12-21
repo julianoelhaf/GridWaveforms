@@ -1,5 +1,13 @@
 # Software changes
 
+## 0.3.0rc8
+
+* Bundle the optional PROTECT-90 v1 reference split for 9,022 episodes.
+* Load train, validation and test roles offline through
+  `gridwaveforms.splits.load_reference_split`. Verify an external manifest
+  or regenerate the assignments from the original episode metadata.
+* Preserve the window extraction settings and historical study protocols.
+
 ## 0.3.0rc7
 
 * Fix Windows window generation by releasing the temporary waveform memory map before renaming the file and releasing input batch mappings before cleanup.

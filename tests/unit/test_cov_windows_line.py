@@ -329,8 +329,8 @@ def _mutate_y(y_path, fn):
 
 
 def test_sibling_y():
-    assert clw._sibling_y("/a/X_topo_W0p020.raw") == "/a/y_topo_W0p020.parquet"
-    assert clw._sibling_y("/a/other.raw") == "/a/y_other.raw.parquet"
+    assert Path(clw._sibling_y("/a/X_topo_W0p020.raw")) == Path("/a/y_topo_W0p020.parquet")
+    assert Path(clw._sibling_y("/a/other.raw")) == Path("/a/y_other.raw.parquet")
 
 
 @pytest.mark.parametrize(

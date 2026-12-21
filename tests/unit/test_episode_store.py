@@ -674,19 +674,19 @@ def test_writer_temp_names_are_per_process(tmp_path):
     )
     import os
 
-    a = EpisodeStoreWriter(**paths)
-    b = EpisodeStoreWriter(**paths)
-    try:
-        # Two writers in ONE process necessarily share a pid, so their suffixes
-        # match here -- what matters is the mechanism: the suffix must be
-        # pid-qualified rather than a bare ".tmp", which is what makes two
-        # separate SLURM jobs land on different filenames.
-        assert a._tmp != ".tmp"
-        assert str(os.getpid()) in a._tmp
-        assert a._tmp == b._tmp  # same process, by construction
-    finally:
-        a.abort()
-        b.abort()
+    # Reopen sequentially. Windows cannot unlink a file held by a second
+    # writer with the same PID. Distinct PIDs are exercised in the next test.
+    def suffix():
+        writer = EpisodeStoreWriter(**paths)
+        try:
+            return writer._tmp
+        finally:
+            writer.abort()
+
+    first = suffix()
+    assert first != ".tmp"
+    assert str(os.getpid()) in first
+    assert first == suffix()
 
 
 def test_two_writers_to_same_target_both_commit(tmp_path, monkeypatch):

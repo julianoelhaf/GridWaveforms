@@ -28,7 +28,7 @@ def dataset():
 def test_unusable_slurm_value_falls_back_to_cpu_affinity(monkeypatch, value):
     monkeypatch.setenv("SLURM_CPUS_PER_TASK", value)
     monkeypatch.delenv("SLURM_JOB_CPUS_PER_NODE", raising=False)
-    monkeypatch.setattr(dl.os, "sched_getaffinity", lambda pid: set(range(5)))
+    monkeypatch.setattr(dl.os, "sched_getaffinity", lambda pid: set(range(5)), raising=False)
     assert dl.default_num_workers() == 4  # one core left for the main process
     assert dl.default_num_workers(cap=2) == 2
 

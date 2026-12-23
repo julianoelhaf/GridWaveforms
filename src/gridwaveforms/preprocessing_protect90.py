@@ -16,6 +16,7 @@ from gridwaveforms.preprocessing_helper import (
     create_tar_archive,
     make_output_name,
     record_skipped_files,
+    require_readable,
     skipped_files_changed,
     validate_dataframe,
 )
@@ -447,7 +448,7 @@ def process_files_sequentially(config: MainConfig) -> None:
         if outcome in skipped:
             skipped[outcome].append(input_file_path)
 
-    record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], skipped["invalid"])
+    require_readable(skipped["read_error"])
 
     logger.info(
         "All files processed. Preprocessed data stored at: %s",
@@ -483,6 +484,7 @@ def process_files_sequentially(config: MainConfig) -> None:
         logger.debug("Collected paths for tar archive: %s", content_paths)
 
     create_tar_archive(content_paths, preprocessed_tar_file_path)
+    record_skipped_files(preprocessed_tar_file_path, skipped["invalid"])
     logger.info("Tar archive created at: %s", preprocessed_tar_file_path)
 
 

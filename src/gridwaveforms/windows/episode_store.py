@@ -56,6 +56,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from filelock import FileLock
 
 from gridwaveforms.constants import DEFAULT_STRIDE
 from gridwaveforms.timebase import crop_boundary_suffix
@@ -69,6 +70,21 @@ logger = get_logger(__name__)
 SIGNAL_SUFFIX = ".raw"
 TIME_SUFFIX = "_time.raw"
 EPISODES_SUFFIX = "_episodes.parquet"
+
+def _wait_for_writer(signal_path: str) -> None:
+    """
+    Let a running replacement of this store finish.
+
+    The metadata is missing while :meth:`EpisodeStoreWriter.close` swaps the files. The
+    writer holds the lock for that time; a complete store is read without any lock.
+    """
+    if os.path.exists(signal_path) and not os.path.exists(signal_path + ".meta.json"):
+        try:
+            with FileLock(signal_path + ".lock", timeout=60):
+                pass
+        except OSError as exc:  # read-only folder, or the writer hangs
+            logger.warning("Could not wait for a writer of %s: %s", signal_path, exc)
+
 
 # Index columns the writer owns. Episode labels may not use these names.
 RESERVED_EPISODE_FIELDS = frozenset({"episode_index", "offset", "length", "t_first"})
@@ -216,6 +232,7 @@ class EpisodeStore:
             raise ValueError(f"Episode table is empty: {episodes_path}")
 
         meta_path = Path(signal_path + ".meta.json")
+        _wait_for_writer(signal_path)
         if not meta_path.exists():
             raise FileNotFoundError(f"Feature metadata missing: {meta_path}")
         self.meta: Dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -627,7 +644,8 @@ class EpisodeStoreWriter:
         metadata is promoted last. An interrupted replacement therefore cannot
         be opened as a mix of old and new files. If the signal file itself cannot
         be replaced (on Windows, while a reader has it open), nothing has changed
-        yet and the old store is restored.
+        yet and the old store is restored. A lock keeps parallel builds of the same
+        store from interleaving here, and readers wait for it.
 
         Writing the raw files first (the obvious order) meant an ENOSPC while
         writing the 33 GiB IEEE39 episode table left a full-size ``E_*.raw``
@@ -673,17 +691,18 @@ class EpisodeStoreWriter:
             os.replace(tmp_sig + ".meta.json", tmp_meta)
 
             # 2. promote everything, metadata last
-            old_meta = Path(meta_path).read_bytes() if os.path.exists(meta_path) else None
-            Path(meta_path).unlink(missing_ok=True)
-            try:
-                os.replace(tmp_sig, self.signal_path)
-            except OSError:
-                if old_meta is not None:
-                    Path(meta_path).write_bytes(old_meta)
-                raise
-            os.replace(tmp_time, self.time_path)
-            os.replace(tmp_ep, self.episodes_path)
-            os.replace(tmp_meta, meta_path)
+            with FileLock(self.signal_path + ".lock"):
+                old_meta = Path(meta_path).read_bytes() if os.path.exists(meta_path) else None
+                Path(meta_path).unlink(missing_ok=True)
+                try:
+                    os.replace(tmp_sig, self.signal_path)
+                except OSError:
+                    if old_meta is not None:
+                        Path(meta_path).write_bytes(old_meta)
+                    raise
+                os.replace(tmp_time, self.time_path)
+                os.replace(tmp_ep, self.episodes_path)
+                os.replace(tmp_meta, meta_path)
         except Exception:
             self.abort()
             raise
@@ -961,5 +980,6 @@ def load_or_derive_window_labels(
 def episode_store_exists(config: Any) -> bool:
     """True when a complete episode store is present for this config."""
     signal_path, time_path, episodes_path = episode_store_paths(config)
+    _wait_for_writer(signal_path)
     paths = (signal_path, time_path, episodes_path, signal_path + ".meta.json")
     return all(Path(p).exists() for p in paths)

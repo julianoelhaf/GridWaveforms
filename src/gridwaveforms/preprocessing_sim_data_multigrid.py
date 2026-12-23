@@ -37,6 +37,7 @@ from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.preprocessing_helper import (
     atomic_to_pickle,
     record_skipped_files,
+    require_readable,
     to_str_clean,
 )
 
@@ -354,9 +355,10 @@ def preprocess_directory(
         atomic_to_pickle(df, out_path)
         written.append(idx)
     logger.info("Wrote %d per-result line pickle(s).", len(written))
+    require_readable(failed)
     # A subset run does not know about the other files, so it leaves their record alone.
-    if failed or result_ids is None:
-        record_skipped_files(out_dir, failed, without_lines)
+    if result_ids is None:
+        record_skipped_files(out_dir, without_lines)
     return written
 
 

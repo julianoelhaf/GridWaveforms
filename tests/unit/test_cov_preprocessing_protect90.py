@@ -389,3 +389,23 @@ def test_shipped_90kv_config_accepts_a_recording_until_one_second():
     times = np.arange(-640, 6401) / 6400
     assert validate_timestamp_column(pd.DataFrame(times, columns=column), cfg)
     assert not validate_timestamp_column(pd.DataFrame(times[:-640], columns=column), cfg)
+
+
+def test_failed_archive_step_keeps_the_record_of_skipped_files(tmp_path, monkeypatch):
+    data = _stage_raw(tmp_path, tmp_path / "tmpdir", {
+        "Results_1.txt": podes_csv_text(), "Results_2.txt": podes_csv_text(times=TIMES[:4]),
+    })
+    p90.process_files_sequentially(make_cfg(tmp_path))
+    (data / "Results_2.txt").write_text(podes_csv_text(), encoding="latin-1")
+
+    def disk_full(*_a, **_k):
+        raise OSError("No space left on device")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(p90, "create_tar_archive", disk_full)
+        with pytest.raises(OSError, match="No space left"):
+            p90.process_files_sequentially(make_cfg(tmp_path))
+
+    p90.process_files_sequentially(make_cfg(tmp_path))
+    with tarfile.open(tmp_path / "ds" / f"{TOPO}_preprocessed.tar") as tf:
+        assert f"preprocessed_data/2_sample_{TOPO}.pkl" in tf.getnames()

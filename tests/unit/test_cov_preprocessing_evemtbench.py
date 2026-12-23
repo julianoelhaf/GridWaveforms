@@ -604,3 +604,41 @@ def test_existing_tar_is_kept_when_raw_data_is_gone(tmp_path, no_shard_env):
     raw.rename(tmp_path / "moved")
     ev.process_files_sequentially(make_cfg(tmp_path))
     assert (tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar").is_file()
+
+
+def test_failed_archive_step_keeps_the_record_of_skipped_files(tmp_path, no_shard_env, monkeypatch):
+    raw = _stage(tmp_path, n_good=1, extra={"result2.csv": csv_text(times=["1.0", "1.1", "1.2"])})
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    (raw / "data" / "result2.csv").write_text(csv_text())
+
+    def disk_full(*_a, **_k):
+        raise OSError("No space left on device")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(ev, "create_tar_archive", disk_full)
+        with pytest.raises(OSError, match="No space left"):
+            ev.process_files_sequentially(make_cfg(tmp_path))
+
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    names = _tar_names(tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar")
+    assert f"preprocessed_data/2_sample_{TOPO}.pkl" in names
+
+
+def test_rebuild_from_partial_raw_data_keeps_the_archive(tmp_path, no_shard_env):
+    raw = _stage(tmp_path, n_good=2, extra={"result9.csv": csv_text(times=["1.0", "1.1", "1.2"])})
+    tar = tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar"
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    before = tar.read_bytes()
+    good = {p.name: p.read_text() for p in (raw / "data").iterdir() if p.name != "result9.csv"}
+    for name in good:
+        (raw / "data" / name).unlink()
+    (raw / "data" / "result9.csv").write_text(csv_text())
+
+    with pytest.raises(ValueError, match="holds 2 episode"):
+        ev.process_files_sequentially(make_cfg(tmp_path))
+    assert tar.read_bytes() == before
+
+    for name, text in good.items():  # everything staged again
+        (raw / "data" / name).write_text(text)
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    assert sum(name.endswith(".pkl") for name in _tar_names(tar)) == 3

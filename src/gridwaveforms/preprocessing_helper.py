@@ -416,18 +416,12 @@ def skipped_files_path(output_path: Union[str, os.PathLike]) -> Path:
     return Path(f"{output_path}.skipped.json")
 
 
-def record_skipped_files(
-    output_path: Union[str, os.PathLike],
-    unreadable: Iterable[Union[str, os.PathLike]],
-    invalid: Iterable[Union[str, os.PathLike]],
-) -> None:
+def require_readable(unreadable: Iterable[Union[str, os.PathLike]]) -> None:
     """
-    Stop on unreadable raw files; list invalid ones next to ``output_path``.
+    Raise if raw files could not be read. Call this before the output is written.
 
-    Call this before the output is marked complete. An unreadable file is usually an
-    interrupted copy, so the run fails and can be repeated once the file is repaired;
-    episodes already written are kept. Files that were read but failed validation are
-    listed with their size, which :func:`skipped_files_changed` compares later.
+    An unreadable file is usually an interrupted copy, so the run fails and can be
+    repeated once the file is repaired; episodes already written are kept.
     """
     unreadable = [Path(p) for p in unreadable]
     if unreadable:
@@ -435,6 +429,17 @@ def record_skipped_files(
             f"{len(unreadable)} raw file(s) could not be read: "
             f"{[p.name for p in unreadable[:10]]}. Repair or remove them and run again."
         )
+
+
+def record_skipped_files(
+    output_path: Union[str, os.PathLike], invalid: Iterable[Union[str, os.PathLike]]
+) -> None:
+    """
+    List the raw files that failed validation, with their size, next to ``output_path``.
+
+    :func:`skipped_files_changed` compares the sizes later. Call this only once the
+    output is in place: until then the previous record still describes it.
+    """
     record = skipped_files_path(output_path)
     sizes = {Path(p).name: os.path.getsize(p) for p in invalid}
     if not sizes:
@@ -485,6 +490,8 @@ def create_tar_archive(
     OSError
         If writing the tar file fails. In this case, any partially-created
         archive is removed if possible.
+    ValueError
+        If an archive already at ``tar_path`` holds episodes the new one lacks.
     """
     if not files:
         logger.warning(
@@ -550,9 +557,23 @@ def create_tar_archive(
 
         # Integrity check: a full member read raises on a truncated archive.
         with tarfile.open(tmp_path) as verify:
-            n_pkl = sum(1 for m in verify.getmembers() if m.name.endswith(".pkl"))
+            new_episodes = {n for n in verify.getnames() if n.endswith(".pkl")}
+        n_pkl = len(new_episodes)
         if n_pkl == 0:
             raise OSError(f"validation found no .pkl members in {tmp_path}")
+
+        # Raw files may be only partly staged; never drop episodes that are already archived.
+        try:
+            with tarfile.open(tar_path) as old:
+                old_episodes = {n for n in old.getnames() if n.endswith(".pkl")}
+        except (FileNotFoundError, tarfile.TarError):
+            old_episodes = set()
+        lost = sorted(old_episodes - new_episodes)
+        if lost:
+            raise ValueError(
+                f"{tar_path} holds {len(lost)} episode(s) missing from this run, "
+                f"e.g. {lost[:5]}. Stage all raw files and run again, or delete the archive first."
+            )
 
         os.replace(tmp_path, tar_path)  # atomic
         logger.info("Tar archive created successfully at '%s' (%d pkl members)",

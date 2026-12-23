@@ -39,6 +39,7 @@ from gridwaveforms.preprocessing_helper import (
     create_tar_archive,
     make_output_name,
     record_skipped_files,
+    require_readable,
     skipped_files_changed,
     to_str_clean,
     validate_dataframe,
@@ -643,15 +644,14 @@ def process_files_sequentially(config: MainConfig) -> None:
 
     if shard_mode:
         # The finalize run sees every file without an output again and records it.
-        if skipped["read_error"]:
-            record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], [])
+        require_readable(skipped["read_error"])
         logger.info(
             "[evemtbench] shard [%d:%d] complete; skipping tar/cleanup (finalize stage handles it).",
             shard_start, shard_start + len(files),
         )
         return
 
-    record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], skipped["invalid"])
+    require_readable(skipped["read_error"])
 
     labels_path = preprocessed_root_dir / config.dataset.labels_filename
     content_paths: list[str] = []
@@ -671,6 +671,7 @@ def process_files_sequentially(config: MainConfig) -> None:
 
     preprocessed_tar_file_path.parent.mkdir(parents=True, exist_ok=True)
     create_tar_archive(content_paths, str(preprocessed_tar_file_path), compress=False)
+    record_skipped_files(preprocessed_tar_file_path, skipped["invalid"])
     logger.info("EvEMTBench tar archive created at: %s", preprocessed_tar_file_path)
 
     # Keep only the tar on persistent storage: drop the now-redundant extracted

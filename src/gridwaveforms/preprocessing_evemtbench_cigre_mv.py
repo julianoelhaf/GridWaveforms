@@ -21,6 +21,7 @@ from gridwaveforms.preprocessing_helper import (
     create_tar_archive,
     make_output_name,
     record_skipped_files,
+    require_readable,
     to_str_clean,
     validate_dataframe,
 )
@@ -361,7 +362,7 @@ def process_files_sequentially(config: MainConfig) -> None:
         if outcome in skipped:
             skipped[outcome].append(input_file_path)
 
-    record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], skipped["invalid"])
+    require_readable(skipped["read_error"])
 
     content_paths: list[str] = []
 
@@ -378,6 +379,7 @@ def process_files_sequentially(config: MainConfig) -> None:
             tar_path=str(preprocessed_tar_file_path),
             compress=False,
         )
+        record_skipped_files(preprocessed_tar_file_path, skipped["invalid"])
         logger.info("Created preprocessed tar: %s", preprocessed_tar_file_path)
 
         # Keep only the tar on persistent storage: drop the now-redundant

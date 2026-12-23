@@ -402,3 +402,33 @@ def test_unreadable_cache_key_forces_rederivation(tmp_path, monkeypatch):
     monkeypatch.setattr(es, "derive_window_labels", lambda *a, **k: derived)
     out = es.load_or_derive_window_labels(FakeStore(), GridParams(2, 1, 0), cfg)
     assert out["status"].tolist() == ["clean", "in_fault"]
+
+
+@pytest.mark.parametrize("failing, opens", [("signal_path", True), ("time_path", False), ("episodes_path", False)])
+def test_interrupted_rebuild_never_mixes_old_and_new(tmp_path, monkeypatch, failing, opens):
+    first = _write(tmp_path)
+    old_meta = first.meta
+    del first
+    paths = _paths(tmp_path)
+    real = os.replace
+
+    def replace(src, dst):
+        if str(dst) == str(paths[failing]):
+            raise PermissionError("in use")
+        return real(src, dst)
+
+    writer = _writer(tmp_path, extra={"generation": 2})
+    for signal, times, labels in _episodes():
+        writer.add(signal, times, {**labels, "generation": 2})
+    monkeypatch.setattr(es.os, "replace", replace)
+    with pytest.raises(PermissionError):
+        writer.close()
+    monkeypatch.undo()
+
+    arguments = (paths["signal_path"], paths["time_path"], paths["episodes_path"])
+    if opens:  # nothing was replaced: the old store is intact
+        store = EpisodeStore(*arguments)
+        assert store.meta == old_meta and "generation" not in store.episodes
+    else:
+        with pytest.raises(FileNotFoundError, match="Feature metadata missing"):
+            EpisodeStore(*arguments)

@@ -38,6 +38,8 @@ from gridwaveforms.preprocessing_helper import (
     atomic_to_pickle,
     create_tar_archive,
     make_output_name,
+    record_skipped_files,
+    skipped_files_changed,
     to_str_clean,
     validate_dataframe,
 )
@@ -518,6 +520,14 @@ def prepare_preprocessed_dir(config: MainConfig, copy_labels: bool = True) -> Tu
     return preprocessed_root, preprocessed_data_dir
 
 
+def _skipped_inputs_changed(config: MainConfig) -> bool:
+    """True if a raw file left out of the tar has changed; False when no raw data is staged."""
+    try:
+        return skipped_files_changed(_preprocessed_tar_path(config), _raw_data_dir(config))
+    except FileNotFoundError:
+        return False
+
+
 def process_files_sequentially(config: MainConfig) -> None:
     """Preprocess all EvEMTBench raw CSV files and create a tar archive."""
     topology = config.dataset.topology
@@ -539,17 +549,23 @@ def process_files_sequentially(config: MainConfig) -> None:
             # Full member read raises on a truncated/corrupt archive (hardened).
             with tarfile.open(preprocessed_tar_file_path) as tf:
                 pkl_members = [m for m in tf.getmembers() if m.name.endswith(".pkl")]
-            if pkl_members:
+            if pkl_members and _skipped_inputs_changed(config):
+                logger.warning(
+                    "Raw files left out of %s have changed. Reprocessing.",
+                    preprocessed_tar_file_path,
+                )
+            elif pkl_members:
                 logger.info(
                     "Preprocessed tar %s already exists (valid, %d pkl files). Skipping.",
                     preprocessed_tar_file_path,
                     len(pkl_members),
                 )
                 return
-            logger.warning(
-                "Preprocessed tar %s exists but contains no pkl files. Reprocessing.",
-                preprocessed_tar_file_path,
-            )
+            else:
+                logger.warning(
+                    "Preprocessed tar %s exists but contains no pkl files. Reprocessing.",
+                    preprocessed_tar_file_path,
+                )
         except Exception as exc:
             logger.warning(
                 "Tar %s failed integrity check (%s). Removing and reprocessing.",
@@ -597,6 +613,7 @@ def process_files_sequentially(config: MainConfig) -> None:
     n_files = len(files)
     progress_every = 200
     counts = {"written": 0, "skipped_existing": 0, "invalid": 0, "read_error": 0}
+    skipped: dict[str, list[Path]] = {"invalid": [], "read_error": []}
     # A run uses one dataset configuration. Cache only the ordered header and names.
     column_names = lru_cache(maxsize=32)(partial(_standardized_column_names, config=config))
     for i, input_path in enumerate(
@@ -607,7 +624,10 @@ def process_files_sequentially(config: MainConfig) -> None:
             logger.debug("Skipping already processed EvEMTBench file: %s", output_path)
             counts["skipped_existing"] += 1
         else:
-            counts[process_file(input_path, output_path, config, column_names=column_names)] += 1
+            outcome = process_file(input_path, output_path, config, column_names=column_names)
+            counts[outcome] += 1
+            if outcome in skipped:
+                skipped[outcome].append(input_path)
         if i % progress_every == 0 or i == n_files:
             logger.info("[evemtbench] Progress: %d/%d files processed", i, n_files)
 
@@ -622,11 +642,16 @@ def process_files_sequentially(config: MainConfig) -> None:
     )
 
     if shard_mode:
+        # The finalize run sees every file without an output again and records it.
+        if skipped["read_error"]:
+            record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], [])
         logger.info(
             "[evemtbench] shard [%d:%d] complete; skipping tar/cleanup (finalize stage handles it).",
             shard_start, shard_start + len(files),
         )
         return
+
+    record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], skipped["invalid"])
 
     labels_path = preprocessed_root_dir / config.dataset.labels_filename
     content_paths: list[str] = []

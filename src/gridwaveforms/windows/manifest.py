@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -65,6 +66,14 @@ def feature_hash_from_meta(x_path: str) -> str:
 # 3: the period of interest is cut on the sampling grid (timebase.period_of_interest_rows).
 WINDOWING_VERSION = 3
 SLIDING_CONTRACT_VERSION = "1.1.0"
+# Topologies whose y_switch_target_bus was read from a column their label files do not have.
+# Marking only these recomputes their old sets and leaves all other window sets reusable.
+_SWITCH_TARGET_FIXED = {
+    "mv_cigre_distribution_20kv",
+    "mv_template_20kv",
+    "hv_template_110kv",
+    "ehv_template_345kv",
+}
 
 
 def build_config_fingerprint(
@@ -83,6 +92,8 @@ def build_config_fingerprint(
         "period_of_interest": getattr(config.window_extraction, "period_of_interest", None),
         "windowing_version": WINDOWING_VERSION,
     }
+    if config.dataset.topology in _SWITCH_TARGET_FIXED:
+        fingerprint["switch_target_column"] = "events/event_target"
     crop_boundary = resolve_crop_boundary(config)
     if crop_boundary != "fitted_grid":
         fingerprint["crop_boundary"] = crop_boundary
@@ -105,6 +116,43 @@ def build_config_fingerprint(
     if input_fingerprint is not None:
         fingerprint["input_fingerprint"] = input_fingerprint
     return fingerprint
+
+
+def check_window_settings(x_path: str, config: Any) -> None:
+    """
+    Raise ``ValueError`` if the window set at ``x_path`` records other settings than ``config``.
+
+    The file name does not carry every setting (for example the period of interest), so
+    another set can sit at the expected path. Settings a set does not record are not checked.
+    """
+    manifest_path, _ = get_manifest_paths(x_path)
+    if not manifest_path.exists():
+        return
+    recorded = load_manifest(manifest_path).get("config_fingerprint") or {}
+    if uses_timing_options(config):
+        timing = resolve_timing(config)
+        window, step = timing.window_seconds, timing.step_seconds
+    else:
+        window = config.window_extraction.window_length
+        step = config.window_extraction.step_length_seconds
+    expected = {
+        "window_length": window,
+        "step_length_seconds": step,
+        "period_of_interest": getattr(config.window_extraction, "period_of_interest", None),
+        "sampling_frequency": getattr(config.dataset, "sampling_frequency", None),
+    }
+    different = [
+        f"{key}: stored {recorded[key]!r}, configured {value!r}"
+        for key, value in expected.items()
+        if value is not None
+        and recorded.get(key) is not None
+        and not math.isclose(float(recorded[key]), float(value), rel_tol=1e-9)
+    ]
+    if different:
+        raise ValueError(
+            f"{x_path} was created with other window settings ({'; '.join(different)}). "
+            "Adjust the configuration or create the window set again."
+        )
 
 
 def fingerprint_key(fingerprint: dict[str, Any]) -> str:

@@ -620,12 +620,14 @@ class EpisodeStoreWriter:
         """
         Finalize: write the sidecars, then promote the bulk files.
 
-        Order matters. The signal and time files are the expensive part, and
-        renaming them into place is what makes the store *look* complete to a
-        reader. So everything that can still fail -- the episode table and the
-        feature metadata -- is written to temporary names first, and the two
-        raw files are promoted last. A failure at any point therefore leaves
-        only ``.tmp`` files, which :meth:`abort` removes.
+        Order matters. Everything that can still fail for lack of space -- the
+        episode table and the feature metadata -- is written to temporary names
+        first. A reader refuses a store without feature metadata, so the old
+        metadata is removed before the first file is replaced and the new
+        metadata is promoted last. An interrupted replacement therefore cannot
+        be opened as a mix of old and new files. If the signal file itself cannot
+        be replaced (on Windows, while a reader has it open), nothing has changed
+        yet and the old store is restored.
 
         Writing the raw files first (the obvious order) meant an ENOSPC while
         writing the 33 GiB IEEE39 episode table left a full-size ``E_*.raw``
@@ -670,11 +672,18 @@ class EpisodeStoreWriter:
             )
             os.replace(tmp_sig + ".meta.json", tmp_meta)
 
-            # 2. promote everything, bulk files last
+            # 2. promote everything, metadata last
+            old_meta = Path(meta_path).read_bytes() if os.path.exists(meta_path) else None
+            Path(meta_path).unlink(missing_ok=True)
+            try:
+                os.replace(tmp_sig, self.signal_path)
+            except OSError:
+                if old_meta is not None:
+                    Path(meta_path).write_bytes(old_meta)
+                raise
+            os.replace(tmp_time, self.time_path)
             os.replace(tmp_ep, self.episodes_path)
             os.replace(tmp_meta, meta_path)
-            os.replace(tmp_sig, self.signal_path)
-            os.replace(tmp_time, self.time_path)
         except Exception:
             self.abort()
             raise
@@ -951,4 +960,6 @@ def load_or_derive_window_labels(
 
 def episode_store_exists(config: Any) -> bool:
     """True when a complete episode store is present for this config."""
-    return all(Path(p).exists() for p in episode_store_paths(config))
+    signal_path, time_path, episodes_path = episode_store_paths(config)
+    paths = (signal_path, time_path, episodes_path, signal_path + ".meta.json")
+    return all(Path(p).exists() for p in paths)

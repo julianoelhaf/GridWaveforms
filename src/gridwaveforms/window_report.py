@@ -116,7 +116,9 @@ def generate_window_report(
         x_matches_y = denom > 0 and (size_bytes % denom) == 0
 
     if report_path is None:
-        report_path = X_path.replace("X_", "window_report_", 1).replace(".raw", ".md")
+        directory, name = os.path.split(X_path)
+        name = name.replace("X_", "window_report_", 1).replace(".raw", ".md")
+        report_path = os.path.join(directory, name)
 
     output_dir = os.path.dirname(report_path)
     if output_dir:

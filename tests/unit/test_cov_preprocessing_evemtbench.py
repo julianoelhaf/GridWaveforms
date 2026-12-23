@@ -8,6 +8,7 @@ Header regexes and maps are read from ``config/dataset/ehv_ieee39_transmission_3
 so the tests track the shipped config. All data is synthetic (``tmp_path``).
 """
 
+import json
 import logging
 import os
 import re
@@ -558,3 +559,48 @@ def test_external_grid_columns_are_recognised_downstream():
     channels = build_channels_descriptor(names)
     assert {ch["element_type"] for ch in channels} == {"ExtGrid"}
     assert build_feature_groups(names, FEATURE_GROUP_PATTERNS)["ext_grid"] == list(range(6))
+
+
+def test_unreadable_file_stops_before_the_tar_and_can_be_repaired(tmp_path, no_shard_env):
+    raw = _stage(tmp_path, n_good=2, extra={"result3.csv": ""})
+    tar = tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar"
+    with pytest.raises(RuntimeError, match="result3.csv"):
+        ev.process_files_sequentially(make_cfg(tmp_path))
+    assert not tar.exists()
+
+    (raw / "data" / "result3.csv").write_text(csv_text())
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    assert f"preprocessed_data/3_sample_{TOPO}.pkl" in _tar_names(tar)
+
+
+def test_unreadable_file_fails_its_shard(tmp_path, monkeypatch):
+    _stage(tmp_path, n_good=0, extra={"result1.csv": ""})
+    monkeypatch.setenv("PP_FILE_START", "0")
+    monkeypatch.setenv("PP_FILE_END", "1")
+    with pytest.raises(RuntimeError, match="result1.csv"):
+        ev.process_files_sequentially(make_cfg(tmp_path))
+
+
+def test_invalid_file_is_listed_and_picked_up_after_repair(tmp_path, no_shard_env):
+    raw = _stage(tmp_path, n_good=1, extra={"result2.csv": csv_text(times=["1.0", "1.1", "1.2"])})
+    tar = tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar"
+    record = tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar.skipped.json"
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    assert list(json.loads(record.read_text())) == ["result2.csv"]
+
+    before = tar.stat().st_mtime_ns
+    ev.process_files_sequentially(make_cfg(tmp_path))  # unchanged: still skipped
+    assert tar.stat().st_mtime_ns == before
+
+    (raw / "data" / "result2.csv").write_text(csv_text())
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    assert f"preprocessed_data/2_sample_{TOPO}.pkl" in _tar_names(tar)
+    assert not record.exists()
+
+
+def test_existing_tar_is_kept_when_raw_data_is_gone(tmp_path, no_shard_env):
+    raw = _stage(tmp_path, n_good=1, extra={"result2.csv": csv_text(times=["1.0", "1.1", "1.2"])})
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    raw.rename(tmp_path / "moved")
+    ev.process_files_sequentially(make_cfg(tmp_path))
+    assert (tmp_path / "pre" / "IEEE39BusSystem_preprocessed.tar").is_file()

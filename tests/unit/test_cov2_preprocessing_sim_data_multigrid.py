@@ -10,6 +10,7 @@ Covers ``gridwaveforms.preprocessing_sim_data_multigrid``:
 All raw CSVs are synthetic and written to ``tmp_path``.
 """
 
+import json
 import logging
 import os
 from types import SimpleNamespace
@@ -306,14 +307,19 @@ def test_preprocess_directory_writes_pickles_and_skips_bad_inputs(tmp_path, capl
     cfg = _cfg()
 
     with caplog.at_level(logging.INFO, logger=mg.logger.name):
-        written = mg.preprocess_directory(str(data), str(out), cfg)
-
-    assert written == [2, 10]  # natural order, failures and empty results not reported
+        with pytest.raises(RuntimeError, match="result4.csv"):
+            mg.preprocess_directory(str(data), str(out), cfg)
+    # the other files are written before the run fails
     assert sorted(os.listdir(out)) == [mg.output_pkl_name(i, cfg.dataset.topology) for i in (10, 2)]
     df = pd.read_pickle(out / mg.output_pkl_name(2, cfg.dataset.topology))
     assert df.shape == (N, 1 + mg.CHANNELS_PER_LINE)
     assert "Failed to process result4.csv" in caplog.text
     assert "No lines extracted from result3.csv" in caplog.text
+
+    _good(data / "result4.csv")  # repaired
+    # natural order; a result without lines is not reported as written but is listed
+    assert mg.preprocess_directory(str(data), str(out), cfg) == [2, 4, 10]
+    assert list(json.loads((tmp_path / "out.skipped.json").read_text())) == ["result3.csv"]
 
 
 def test_preprocess_directory_subset_and_resume(tmp_path):

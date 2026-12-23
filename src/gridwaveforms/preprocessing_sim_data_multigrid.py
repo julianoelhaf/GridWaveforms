@@ -34,7 +34,11 @@ import pandas as pd
 
 from gridwaveforms.config import MainConfig
 from gridwaveforms.constants import TIME_OUTPUT_NAME
-from gridwaveforms.preprocessing_helper import atomic_to_pickle, to_str_clean
+from gridwaveforms.preprocessing_helper import (
+    atomic_to_pickle,
+    record_skipped_files,
+    to_str_clean,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -311,7 +315,9 @@ def preprocess_directory(
     """
     Preprocess raw ``result{N}.csv`` files in ``data_dir`` into per-result line pickles in
     ``out_dir``. If ``result_ids`` is given, only those indices are processed (subset runs).
-    Returns the list of successfully written result indices.
+    Returns the list of successfully written result indices. Files that cannot be processed
+    raise after the remaining ones are written. A full run lists files without a complete
+    line in ``<out_dir>.skipped.json``.
     """
     os.makedirs(out_dir, exist_ok=True)
     files = natsort.natsorted(
@@ -326,6 +332,8 @@ def preprocess_directory(
 
     logger.info("Preprocessing %d result file(s) from %s -> %s", len(files), data_dir, out_dir)
     written: List[int] = []
+    failed: List[str] = []
+    without_lines: List[str] = []
     for f in files:
         idx = _result_index(f)
         out_path = os.path.join(out_dir, output_pkl_name(idx, config.dataset.topology))
@@ -337,13 +345,18 @@ def preprocess_directory(
             df = process_result_csv(os.path.join(data_dir, f), config)
         except Exception:
             logger.exception("Failed to process %s", f)
+            failed.append(os.path.join(data_dir, f))
             continue
         if df.empty:
             logger.warning("No lines extracted from %s; skipping.", f)
+            without_lines.append(os.path.join(data_dir, f))
             continue
         atomic_to_pickle(df, out_path)
         written.append(idx)
     logger.info("Wrote %d per-result line pickle(s).", len(written))
+    # A subset run does not know about the other files, so it leaves their record alone.
+    if failed or result_ids is None:
+        record_skipped_files(out_dir, failed, without_lines)
     return written
 
 

@@ -1,11 +1,12 @@
 # file: gridwaveforms/preprocessing_helper.py
+import json
 import re
 import os
 import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Union
+from typing import Iterable, List, Union
 
 import pandas as pd
 
@@ -91,8 +92,8 @@ def validate_timestamp_column(df: pd.DataFrame, config: MainConfig) -> bool:
     - numeric + strictly increasing
     - sampling interval ~ 1 / sampling_frequency
     - start time ~ expected_start_time
-    - end time ~ duration
-    - sample count ~ (duration - expected_start_time) / dt + 1
+    - end time ~ expected_start_time + duration
+    - sample count ~ duration / dt + 1
     """
     if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
         logger.debug(
@@ -408,6 +409,52 @@ def atomic_to_pickle(df: pd.DataFrame, path: Union[str, os.PathLike]) -> None:
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+
+def skipped_files_path(output_path: Union[str, os.PathLike]) -> Path:
+    """Where the raw files left out of ``output_path`` are listed."""
+    return Path(f"{output_path}.skipped.json")
+
+
+def record_skipped_files(
+    output_path: Union[str, os.PathLike],
+    unreadable: Iterable[Union[str, os.PathLike]],
+    invalid: Iterable[Union[str, os.PathLike]],
+) -> None:
+    """
+    Stop on unreadable raw files; list invalid ones next to ``output_path``.
+
+    Call this before the output is marked complete. An unreadable file is usually an
+    interrupted copy, so the run fails and can be repeated once the file is repaired;
+    episodes already written are kept. Files that were read but failed validation are
+    listed with their size, which :func:`skipped_files_changed` compares later.
+    """
+    unreadable = [Path(p) for p in unreadable]
+    if unreadable:
+        raise RuntimeError(
+            f"{len(unreadable)} raw file(s) could not be read: "
+            f"{[p.name for p in unreadable[:10]]}. Repair or remove them and run again."
+        )
+    record = skipped_files_path(output_path)
+    sizes = {Path(p).name: os.path.getsize(p) for p in invalid}
+    if not sizes:
+        record.unlink(missing_ok=True)
+        return
+    logger.warning("%d raw file(s) failed validation; listed in %s", len(sizes), record)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(sizes, indent=2), encoding="utf-8")
+
+
+def skipped_files_changed(
+    output_path: Union[str, os.PathLike], raw_dir: Union[str, os.PathLike]
+) -> bool:
+    """True if a raw file left out of ``output_path`` has changed size since then."""
+    record = skipped_files_path(output_path)
+    if not record.exists():
+        return False
+    sizes = json.loads(record.read_text(encoding="utf-8"))
+    paths = {Path(raw_dir) / name: size for name, size in sizes.items()}
+    return any(p.is_file() and p.stat().st_size != size for p, size in paths.items())
 
 
 def create_tar_archive(

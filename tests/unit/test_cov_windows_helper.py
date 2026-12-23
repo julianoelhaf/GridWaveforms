@@ -774,3 +774,17 @@ def test_build_feature_groups_current_first_layout():
 
 def test_build_feature_groups_is_case_sensitive():
     assert build_feature_groups(["line_isec"], {"lines": ["Line"], "i": ["Isec"]}) == {"lines": [], "i": []}
+
+
+def test_empty_incipient_duration_is_reported_as_missing():
+    row = _evemt_fault_row(**{"events/event_type": "flt_1phg_incipient", "events/event_iflt_duration": np.nan})
+    with pytest.raises(ValueError, match="Incipient fault missing required duration"):
+        create_episode_labels(row, sample_id=0, config=_cfg())
+
+
+@pytest.mark.parametrize("topology", [
+    "mv_cigre_distribution_20kv", "mv_template_20kv", "hv_template_110kv", "ehv_template_345kv",
+])
+def test_switching_target_is_read_from_event_target(topology):
+    row = pd.Series({"events/event_type": "switch_load_on", "events/event_start": 0.25, "events/event_target": "Ld11"})
+    assert create_episode_labels(row, sample_id=1, config=_cfg(topology=topology)).switch_target_bus == "Ld11"

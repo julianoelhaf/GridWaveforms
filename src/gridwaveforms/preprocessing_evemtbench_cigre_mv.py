@@ -20,6 +20,7 @@ from gridwaveforms.preprocessing_helper import (
     atomic_to_pickle,
     create_tar_archive,
     make_output_name,
+    record_skipped_files,
     to_str_clean,
     validate_dataframe,
 )
@@ -256,7 +257,8 @@ def process_file(
     config: MainConfig,
     *,
     column_names: ColumnNameLookup | None = None,
-) -> None:
+) -> str:
+    """Return ``"written"``, ``"invalid"`` or ``"read_error"``."""
     try:
         df = pd.read_csv(
             input_file_path,
@@ -267,7 +269,7 @@ def process_file(
         )
     except Exception as exc:
         logger.error("Failed to read CSV %s: %s", input_file_path, exc)
-        return
+        return "read_error"
 
     validation_result = validate_dataframe(df, config)
     if not validation_result.ok:
@@ -279,7 +281,7 @@ def process_file(
             validation_result.timestamp_ok,
             validation_result.measurements_ok,
         )
-        return
+        return "invalid"
 
     standardized_df = standardize_columns(df, config, column_names=column_names)
     output_file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -290,6 +292,7 @@ def process_file(
         output_file_path,
         standardized_df.shape,
     )
+    return "written"
 
 
 def prepare_preprocessed_dir(config: MainConfig) -> Tuple[Path, Path]:
@@ -345,6 +348,7 @@ def process_files_sequentially(config: MainConfig) -> None:
     logger.info("Preprocessed data directory: %s", preprocessed_data)
     column_names = lru_cache(maxsize=32)(partial(_standardized_column_names, config=config))
 
+    skipped: dict[str, list[Path]] = {"invalid": [], "read_error": []}
     for file in tqdm(files, desc="Processing CigreMVGrid", disable=not sys.stdout.isatty()):
         input_file_path = raw_data_dir / file
         output_file_path = preprocessed_data / get_output_file_name(file, topology)
@@ -353,7 +357,11 @@ def process_files_sequentially(config: MainConfig) -> None:
             logger.info("Skipping existing file: %s", output_file_path)
             continue
 
-        process_file(input_file_path, output_file_path, config, column_names=column_names)
+        outcome = process_file(input_file_path, output_file_path, config, column_names=column_names)
+        if outcome in skipped:
+            skipped[outcome].append(input_file_path)
+
+    record_skipped_files(preprocessed_tar_file_path, skipped["read_error"], skipped["invalid"])
 
     content_paths: list[str] = []
 

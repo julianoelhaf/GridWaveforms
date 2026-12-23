@@ -202,9 +202,9 @@ def pipeline(monkeypatch):
         calls["combine"] += 1
         return real_combine(cfg, md)
 
-    def load(cfg):
+    def load(cfg, **kwargs):
         calls["load"] += 1
-        return real_load(cfg)
+        return real_load(cfg, **kwargs)
 
     monkeypatch.setattr(cw, "get_loader_for_config", lambda _cfg: _Loader())
     monkeypatch.setattr(cw, "generate_window_report", lambda *_a, **_k: "/fake/report.md")
@@ -396,10 +396,11 @@ def test_create_windows_no_valid_batches_raises(tmp_path, pipeline):
         _run(cfg)
 
 
-def test_create_windows_missing_dataset_dir_returns_without_output(tmp_path, pipeline):
+def test_create_windows_missing_dataset_dir_raises(tmp_path, pipeline):
     cfg = _cfg(tmp_path)
     cfg.dataset.dataset_directory = str(tmp_path / "does_not_exist")
-    _run(cfg)
+    with pytest.raises(FileNotFoundError, match="does_not_exist"):
+        _run(cfg)
     x_path, _ = generate_paths(cfg)
     assert not os.path.exists(x_path)
     assert pipeline["combine"] == 0
@@ -528,3 +529,29 @@ def test_failed_recompute_leaves_no_stale_done_marker(tmp_path, pipeline, monkey
     # The old manifest/done marker must not vouch for whatever X/y are on disk now
     assert not Path(x_path + ".manifest.done").exists()
     assert not Path(x_path + ".manifest.json").exists()
+
+
+def test_resume_ignores_the_training_target(tmp_path, pipeline):
+    cfg = _cfg(tmp_path)
+    _write_pickles(cfg)
+    _run(cfg)
+    cfg.training = SimpleNamespace(target_label="y_fault_line")
+    seen = []
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(cw, "generate_window_report", lambda *a, **k: seen.append((len(a), k)))
+        _run(cfg)
+    assert seen == [(1, {})]  # the report reads all labels itself
+    assert pipeline["combine"] == 1
+
+
+def test_failing_report_does_not_recompute_a_finished_set(tmp_path, pipeline, monkeypatch):
+    cfg = _cfg(tmp_path)
+    _write_pickles(cfg)
+    _run(cfg)
+
+    def boom(*_a, **_k):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(cw, "generate_window_report", boom)
+    _run(cfg)
+    assert pipeline["combine"] == 1

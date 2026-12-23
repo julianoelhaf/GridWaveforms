@@ -15,6 +15,7 @@ import re
 import tarfile
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 from omegaconf import OmegaConf
@@ -357,3 +358,34 @@ def test_process_files_sequentially_uses_tmpdir_fallback_for_labels(tmp_path, mo
     p90.process_files_sequentially(make_cfg(tmp_path, tmp_data_directory=""))
 
     assert (tmp_path / "ds" / f"{TOPO}_preprocessed.tar").is_file()
+
+
+def test_unreadable_file_stops_before_the_tar(tmp_path):
+    _stage_raw(tmp_path, tmp_path / "tmpdir", {"Results_1.txt": podes_csv_text(), "Results_2.txt": ""})
+    with pytest.raises(RuntimeError, match="Results_2.txt"):
+        p90.process_files_sequentially(make_cfg(tmp_path))
+    assert not (tmp_path / "ds" / f"{TOPO}_preprocessed.tar").exists()
+
+
+def test_invalid_file_is_picked_up_after_repair(tmp_path):
+    data = _stage_raw(tmp_path, tmp_path / "tmpdir", {
+        "Results_1.txt": podes_csv_text(), "Results_2.txt": podes_csv_text(times=TIMES[:4]),
+    })
+    p90.process_files_sequentially(make_cfg(tmp_path))
+    (data / "Results_2.txt").write_text(podes_csv_text(), encoding="latin-1")
+    p90.process_files_sequentially(make_cfg(tmp_path))
+    with tarfile.open(tmp_path / "ds" / f"{TOPO}_preprocessed.tar") as tf:
+        assert f"preprocessed_data/2_sample_{TOPO}.pkl" in tf.getnames()
+
+
+def test_shipped_90kv_config_accepts_a_recording_until_one_second():
+    from hydra import compose, initialize_config_module
+
+    from gridwaveforms.preprocessing_helper import validate_timestamp_column
+
+    with initialize_config_module(config_module="gridwaveforms.conf", version_base=None):
+        cfg = compose("main-config", overrides=["dataset=hv_double_line_90kv"])
+    column = pd.MultiIndex.from_tuples([(cfg.dataset.time_top_label, cfg.dataset.expected_name)])
+    times = np.arange(-640, 6401) / 6400
+    assert validate_timestamp_column(pd.DataFrame(times, columns=column), cfg)
+    assert not validate_timestamp_column(pd.DataFrame(times[:-640], columns=column), cfg)

@@ -151,3 +151,9 @@ def test_overall_report_excludes_derived_relay_labels(tmp_path):
     text = report.read_text(encoding="utf-8")
     assert "Window sets found: 1\n" in text
     assert "**3** | **3** | **1** | **2** | **2** | **0** |" in text
+
+
+def test_window_report_stays_next_to_the_windows(tmp_path):
+    windows = tmp_path / "PHOENIX_runs" / "a.raw"
+    cfg, x_path, _y = _build_window_set(windows, "DoubleLine", "hv_double_line_110kv")
+    assert os.path.dirname(generate_window_report(cfg)) == os.path.dirname(str(x_path))

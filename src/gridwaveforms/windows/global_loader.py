@@ -14,6 +14,7 @@ from gridwaveforms.io.feature_meta import load_feature_metadata
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.windows_helper import generate_paths, open_raw_memmap
 from gridwaveforms.timing import resolve_timing, uses_timing_options
+from gridwaveforms.windows.manifest import check_window_settings
 
 logger = get_logger(__name__)
 
@@ -37,6 +38,7 @@ class GlobalWindowLoader:
         logger.info("Loading windowed X and labels y (global view)...")
 
         X_path, y_path = generate_paths(self._cfg)
+        check_window_settings(X_path, self._cfg)
 
         y = self._load_labels(y_path)
         N = len(y)

@@ -133,3 +133,23 @@ def test_load_rejects_row_count_mismatch(tmp_path, monkeypatch):
     monkeypatch.setattr(loader, "_load_X", lambda *_a, **_k: np.zeros((2, 128, 6), dtype=np.float32))
     with pytest.raises(ValueError, match=r"Number of samples in X \(2\) and y \(3\)"):
         loader.load()
+
+
+@pytest.mark.parametrize("field, stored", [
+    ("window_length", 0.0201), ("step_length_seconds", 0.0025), ("period_of_interest", 0.08),
+    ("sampling_frequency", 6401),
+])
+def test_load_rejects_a_set_recorded_with_other_settings(tmp_path, field, stored):
+    from gridwaveforms.windows.manifest import get_manifest_paths, write_manifest_atomic
+
+    cfg = _cfg(tmp_path)
+    cfg.window_extraction.period_of_interest = 0.04
+    _, x_path, _ = _write_set(cfg)
+    fingerprint = {"window_length": 0.02, "step_length_seconds": 0.005, "period_of_interest": None}
+    manifest_path, _ = get_manifest_paths(x_path)
+    write_manifest_atomic(manifest_path, {"config_fingerprint": fingerprint})
+    GlobalWindowLoader(cfg).load()  # an unrecorded setting is not checked
+
+    write_manifest_atomic(manifest_path, {"config_fingerprint": {**fingerprint, field: stored}})
+    with pytest.raises(ValueError, match=field):
+        GlobalWindowLoader(cfg).load()

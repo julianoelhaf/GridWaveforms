@@ -85,6 +85,7 @@ def label_margin_s(sampling_frequency: float) -> float:
     return 2.0 / fs
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.timing import ONSET_ANCHORED, resolve_timing, timing_suffix, uses_timing_options, window_mode
+from gridwaveforms.windows.manifest import check_window_settings
 
 # ======================================
 # --- Helpers: family, fault type, phases
@@ -162,6 +163,7 @@ LABEL_COLS_BY_TOPOLOGY: dict[str, LabelColumns] = {
         r_fault_shc="events/event_flt_shc_resistance",
         r_fault_hif="events/event_flt_hif_resistance",
         is_arc="events/event_iflt_arc_on",
+        switch_target_bus="events/event_target",
     ),
 
     # multi_grid family (many graphs per tarball); same PowerFactory/EventBench label schema.
@@ -171,6 +173,7 @@ LABEL_COLS_BY_TOPOLOGY: dict[str, LabelColumns] = {
         r_fault_shc="events/event_flt_shc_resistance",
         r_fault_hif="events/event_flt_hif_resistance",
         is_arc="events/event_iflt_arc_on",
+        switch_target_bus="events/event_target",
     ),
 
     "hv_template_110kv": LabelColumns(
@@ -179,6 +182,7 @@ LABEL_COLS_BY_TOPOLOGY: dict[str, LabelColumns] = {
         r_fault_shc="events/event_flt_shc_resistance",
         r_fault_hif="events/event_flt_hif_resistance",
         is_arc="events/event_iflt_arc_on",
+        switch_target_bus="events/event_target",
     ),
 
     "ehv_template_345kv": LabelColumns(
@@ -187,6 +191,7 @@ LABEL_COLS_BY_TOPOLOGY: dict[str, LabelColumns] = {
         r_fault_shc="events/event_flt_shc_resistance",
         r_fault_hif="events/event_flt_hif_resistance",
         is_arc="events/event_iflt_arc_on",
+        switch_target_bus="events/event_target",
     ),
 
     "ehv_ieee39_transmission_345kv": LabelColumns(
@@ -586,7 +591,7 @@ def create_episode_labels(
     # --- Incipient duration  ---
     if event_type in {EventType.flt_1phg_incipient, EventType.flt_1phg_incipient_w_arc}:
         raw = label_row.get(cols.iflt_duration, None)
-        if raw is not None:
+        if pd.notna(raw):
             incipient_duration_s = float(raw)
             t_event_end = min(t_event_start + incipient_duration_s, t_episode_end)
         else:
@@ -959,7 +964,13 @@ def generate_paths(
         """Format float OR keep preformatted 'p' strings."""
         if isinstance(x, str):
             return x.replace(".", "p")
-        return f"{x:.3f}".replace(".", "p")
+        text = f"{x:.3f}"
+        # Three decimals name every millisecond setting. Finer settings need more digits,
+        # or two different window sets would share one file. The timing suffix below
+        # already separates the opt-in timing recipes.
+        if not uses_timing_options(config) and abs(float(text) - x) > 1e-9:
+            text = f"{x:.9f}".rstrip("0")
+        return text.replace(".", "p")
 
     if uses_timing_options(config):
         timing = resolve_timing(config)
@@ -1655,12 +1666,21 @@ def _check_against_feature_metadata(X_path: str, shape: Tuple[int, int, int]) ->
 
 def load_windows_and_labels(
     config: MainConfig,
+    *,
+    filter_target: bool = True,
 ) -> Tuple[np.memmap, pd.DataFrame, Optional[np.ndarray]]:
+    """
+    Load the combined window set of ``config``.
+
+    With ``filter_target`` the labels keep only the rows usable for
+    ``training.target_label``; the third value holds their indices into X.
+    """
     load_time = time()
     logger.info("Loading windows and labels...")
 
     X_path, y_path = generate_paths(config)
     logger.info(f"Loading X from {X_path} and y from {y_path}")
+    check_window_settings(X_path, config)
 
     y = pd.read_parquet(y_path)
 
@@ -1687,7 +1707,7 @@ def load_windows_and_labels(
 
     row_indices = None
 
-    if config.training.target_label in {"y_fault_line", "y_fault_location"}:
+    if filter_target and config.training.target_label in {"y_fault_line", "y_fault_location"}:
         # indices relative to original y / X.
         # fault_start_only=True: keep only the fault inception window (narrow).
         # fault_start_only=False (default): keep all fault-present windows.

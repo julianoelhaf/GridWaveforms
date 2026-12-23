@@ -430,3 +430,40 @@ def test_cycle_line_partition_and_relay_export_keep_source_timing(tmp_path):
     assert json.loads(Path(str(raw) + ".meta.json").read_text())["timing"] == source.timing
     local_start = pd.read_parquet(manifest["output_local_y_path"]).window_start_time
     np.testing.assert_array_equal(local_start[::2], source.labels.window_start_time)
+
+
+def test_fault_without_a_matching_line_is_skipped_and_recorded(tmp_path):
+    cfg = _cfg(tmp_path)
+    _write_labels(cfg, [
+        _label_row(0),
+        _label_row(1, **{"events/event_target": "Line 0-1"}),   # cannot be parsed
+        _label_row(2, **{"events/event_target": "MainLn_7_8_0"}),  # not in the recording
+        _label_row(3, **{"events/event_target": "MainBus2"}),  # busbar fault: kept, no line is faulted
+    ])
+    _write_results(cfg, [0, 1, 2, 3])
+    clwin.create_line_windows.__wrapped__(cfg)
+    x_path, y_path = generate_paths(cfg)
+    y = pd.read_parquet(y_path)
+    assert set(y["result_id"]) == {0, 3}
+    assert y.loc[y["result_id"] == 3, ["is_target_line", "y_fault_present"]].to_numpy().sum() == 0
+    manifest = json.loads(Path(x_path + ".manifest.json").read_text())
+    assert manifest["skipped_result_ids"] == [1, 2] and manifest["skipped_lines"] == []
+
+
+def test_wrong_sampling_rate_aborts_the_line_export(tmp_path):
+    from gridwaveforms.errors import SamplingRateMismatchError
+
+    cfg = _cfg(tmp_path)
+    _write_labels(cfg, [_label_row(0), _label_row(1)])
+    d = _write_results(cfg, [0])
+    _result_df(1).iloc[::2].reset_index(drop=True).to_pickle(d / "1_sample_mv_template_20kv.pkl")
+    with pytest.raises(SamplingRateMismatchError):
+        clwin.create_line_windows.__wrapped__(cfg)
+    assert not Path(generate_paths(cfg)[0] + ".manifest.done").exists()
+
+
+def test_skipped_line_is_reported(tmp_path):
+    row = pd.Series(_label_row(4, **{"events/event_type": "flt_bogus"}))
+    skipped = []
+    clwin.extract_result_line_windows(_result_df(4), 4, row, _cfg(tmp_path), skipped)
+    assert skipped == ["4:0-1-0"]

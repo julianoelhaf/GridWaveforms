@@ -141,9 +141,16 @@ def _write_batches(cfg):
 def test_generate_paths_new_layout(tmp_path):
     x, y = generate_paths(_cfg(tmp_path))
     out = tmp_path / "windows" / "TestGrid"
-    assert x == str(out / "X_hv_testgrid_110kv_W0p005_S0p003.raw")  # 0.0025 -> "0p003" (3 decimals)
-    assert y == str(out / "y_hv_testgrid_110kv_W0p005_S0p003.parquet")
+    assert x == str(out / "X_hv_testgrid_110kv_W0p005_S0p0025.raw")
+    assert y == str(out / "y_hv_testgrid_110kv_W0p005_S0p0025.parquet")
     assert out.is_dir()
+
+
+@pytest.mark.parametrize("step, name", [(0.005, "0p005"), (0.003, "0p003"), (0.0025, "0p0025"), (0.0204, "0p0204")])
+def test_generate_paths_keeps_distinct_steps_apart(tmp_path, step, name):
+    cfg = _cfg(tmp_path)
+    cfg.window_extraction.step_length_seconds = step
+    assert generate_paths(cfg)[0].endswith(f"_S{name}.raw")
 
 
 def test_generate_paths_fallback_layout_and_string_lengths(tmp_path):

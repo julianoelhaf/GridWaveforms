@@ -268,7 +268,7 @@ def test_create_windows_resumes_early_with_manifest_and_done(
     # If resume is correct, load_windows_and_labels is called and we return early.
     called = {"load": 0, "combine": 0}
 
-    def _fake_load(_cfg: Any) -> tuple[np.ndarray, pd.DataFrame, None]:
+    def _fake_load(_cfg: Any, **_kw: Any) -> tuple[np.ndarray, pd.DataFrame, None]:
         called["load"] += 1
         X = np.zeros((10, 128, 3), dtype=np.float32)
         y = pd.DataFrame({"a": range(10)})

@@ -522,8 +522,7 @@ def create_windows(config: MainConfig) -> None:
     timing = resolve_timing(config)
     dataset_dir = config.dataset.dataset_directory
     if not dataset_dir or not os.path.exists(dataset_dir):
-        logger.error("Dataset directory does not exist: %s", dataset_dir)
-        return
+        raise FileNotFoundError(f"Dataset directory does not exist: {dataset_dir!r}")
     if getattr(config, "direct_waveform_write", False) and not getattr(config, "cleanup_batches", True):
         raise ValueError("direct_waveform_write requires cleanup_batches because it writes no waveform batch files.")
     x_path, y_path = generate_paths(config)
@@ -569,6 +568,7 @@ def _create_windows(
     # --------------------------
     # SAFE RESUME via manifest
     # --------------------------
+    reusable = False
     if combined_exists:
         if not (manifest_path.exists() and done_path.exists()):
             logger.info(
@@ -618,15 +618,7 @@ def _create_windows(
                                 y_combined_path,
                                 manifest_path,
                             )
-                            X, labels_df, _ = load_windows_and_labels(config)
-                            logger.info("Loaded X=%s, y=%s", X.shape, labels_df.shape)
-
-                            report_path = generate_window_report(config, y=labels_df)
-                            logger.info(
-                                "Window QA report available at: %s", report_path
-                            )
-
-                            return
+                            reusable = True
                     else:
                         logger.info(
                             "Found COMPLETE combined dataset + compatible manifest. Loading and exiting early.\n"
@@ -635,18 +627,26 @@ def _create_windows(
                             y_combined_path,
                             manifest_path,
                         )
-                        X, labels_df, _ = load_windows_and_labels(config)
-                        logger.info("Loaded X=%s, y=%s", X.shape, labels_df.shape)
+                        reusable = True
 
-                        report_path = generate_window_report(config, y=labels_df)
-                        logger.info("Window QA report available at: %s", report_path)
-
-                        return
+                if reusable:
+                    # Opening the set checks its files; training filters do not apply here.
+                    X, labels_df, _ = load_windows_and_labels(config, filter_target=False)
+                    logger.info("Loaded X=%s, y=%s", X.shape, labels_df.shape)
 
             except Exception:
+                reusable = False
                 logger.exception(
                     "Failed to validate/load manifest for existing combined dataset. Recomputing."
                 )
+
+    if reusable:
+        # The set is complete, so a failing report must not trigger a recompute.
+        try:
+            logger.info("Window QA report available at: %s", generate_window_report(config))
+        except Exception:
+            logger.exception("Window report generation failed (non-fatal).")
+        return
 
     logger.info(
         "No valid manifest-resumable combined dataset found. Starting full window creation process."

@@ -485,11 +485,10 @@ def test_timing_must_match_the_source_even_when_filename_and_shape_agree(tmp_pat
         "status": "complete", "config_fingerprint": {
             "window_length": 0.02, "step_length_seconds": 0.005,
             "sampling_frequency": 200, "topology": cfg.dataset.topology,
+            field: new_value,
         },
     })
     mark_done_atomic(done)
-    section = cfg.dataset if field == "sampling_frequency" else cfg.window_extraction
-    section[field] = new_value
     with pytest.raises(ValueError, match=field):
         create_local_windows(cfg)
     assert not Path(paths["done"]).exists()

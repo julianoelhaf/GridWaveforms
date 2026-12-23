@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -81,7 +84,8 @@ def _config(root: Path, *, topology="test_topo", fs=FS, poi=0.08) -> SimpleNames
 
 
 def _leftovers(root: Path):
-    return sorted(p.name for p in root.iterdir())
+    # the lock file may stay behind, depending on the platform
+    return sorted(p.name for p in root.iterdir() if p.suffix != ".lock")
 
 
 # --------------------------------------------------------------------------- #
@@ -402,3 +406,78 @@ def test_unreadable_cache_key_forces_rederivation(tmp_path, monkeypatch):
     monkeypatch.setattr(es, "derive_window_labels", lambda *a, **k: derived)
     out = es.load_or_derive_window_labels(FakeStore(), GridParams(2, 1, 0), cfg)
     assert out["status"].tolist() == ["clean", "in_fault"]
+
+
+@pytest.mark.parametrize("failing, opens", [("signal_path", True), ("time_path", False), ("episodes_path", False)])
+def test_interrupted_rebuild_never_mixes_old_and_new(tmp_path, monkeypatch, failing, opens):
+    first = _write(tmp_path)
+    old_meta = first.meta
+    del first
+    paths = _paths(tmp_path)
+    real = os.replace
+
+    def replace(src, dst):
+        if str(dst) == str(paths[failing]):
+            raise PermissionError("in use")
+        return real(src, dst)
+
+    writer = _writer(tmp_path, extra={"generation": 2})
+    for signal, times, labels in _episodes():
+        writer.add(signal, times, {**labels, "generation": 2})
+    monkeypatch.setattr(es.os, "replace", replace)
+    with pytest.raises(PermissionError):
+        writer.close()
+    monkeypatch.undo()
+
+    arguments = (paths["signal_path"], paths["time_path"], paths["episodes_path"])
+    if opens:  # nothing was replaced: the old store is intact
+        store = EpisodeStore(*arguments)
+        assert store.meta == old_meta and "generation" not in store.episodes
+    else:
+        with pytest.raises(FileNotFoundError, match="Feature metadata missing"):
+            EpisodeStore(*arguments)
+
+
+@pytest.mark.parametrize("other", ["reader", "exists", "writer"])
+def test_others_wait_while_a_store_is_replaced(tmp_path, monkeypatch, other):
+    cfg = _config(tmp_path)
+    paths = dict(zip(("signal_path", "time_path", "episodes_path"), es.episode_store_paths(cfg)))
+
+    def filled_writer(pid):
+        monkeypatch.setattr(es.os, "getpid", lambda: pid)  # one temporary name per process
+        writer = EpisodeStoreWriter(**paths, feature_names=FEATURE_NAMES)
+        for episode in _episodes():
+            writer.add(*episode)
+        return writer
+
+    filled_writer(1).close()
+    first, second = filled_writer(2), filled_writer(3)
+    action = {
+        "reader": lambda: len(EpisodeStore(*paths.values())) == len(LENGTHS),
+        "exists": lambda: es.episode_store_exists(cfg),
+        "writer": lambda: second.close()["n_episodes"] == len(LENGTHS),
+    }[other]
+
+    halfway, go_on = threading.Event(), threading.Event()
+    real = os.replace
+
+    def replace(src, dst):
+        if str(src).endswith("_time.raw.tmp.2"):
+            halfway.set()
+            assert go_on.wait(30)
+        return real(src, dst)
+
+    monkeypatch.setattr(es.os, "replace", replace)
+    with ThreadPoolExecutor(2) as pool:
+        writing = pool.submit(first.close)
+        try:
+            assert halfway.wait(30)
+            waiting = pool.submit(action)
+            with pytest.raises(FutureTimeout):
+                waiting.result(timeout=0.5)
+        finally:
+            go_on.set()
+        writing.result(30)
+        assert waiting.result(30)
+    second.abort()
+    assert len(EpisodeStore(*paths.values())) == len(LENGTHS)

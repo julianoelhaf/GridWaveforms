@@ -15,6 +15,9 @@ from gridwaveforms.preprocessing_helper import (
     atomic_to_pickle,
     create_tar_archive,
     make_output_name,
+    record_skipped_files,
+    require_readable,
+    skipped_files_changed,
     validate_dataframe,
 )
 
@@ -279,7 +282,8 @@ def get_output_file_name(file: str, topology: str) -> str:
 
 def process_file(
     input_file_path: str, output_file_path: str, config: MainConfig
-) -> None:
+) -> str:
+    """Return ``"written"``, ``"invalid"`` or ``"read_error"``."""
     try:
         df = pd.read_csv(
             input_file_path,
@@ -290,22 +294,23 @@ def process_file(
         )
     except Exception as exc:
         logger.error("Failed to read CSV %s: %s", input_file_path, exc)
-        return
+        return "read_error"
 
     validation_result = validate_dataframe(df, config)
     if validation_result.ok:
 
         standardized_df = standardize_columns(df, config)
         atomic_to_pickle(standardized_df, output_file_path)
-    else:
-        logger.warning(
-            "Validation failed for file %s: structure_ok=%s, timestamp_ok=%s, "
-            "measurements_ok=%s. Skipping this file.",
-            input_file_path,
-            validation_result.structure_ok,
-            validation_result.timestamp_ok,
-            validation_result.measurements_ok,
-        )
+        return "written"
+    logger.warning(
+        "Validation failed for file %s: structure_ok=%s, timestamp_ok=%s, "
+        "measurements_ok=%s. Skipping this file.",
+        input_file_path,
+        validation_result.structure_ok,
+        validation_result.timestamp_ok,
+        validation_result.measurements_ok,
+    )
+    return "invalid"
 
 
 def prepare_preprocessed_dir(
@@ -372,12 +377,6 @@ def process_files_sequentially(config: MainConfig) -> None:
     preprocessed_tar_file_path = os.path.join(
         dataset_directory, f"{topology}_preprocessed.tar"
     )
-    if os.path.exists(preprocessed_tar_file_path):
-        logger.info(
-            f"Preprocessed tar file {preprocessed_tar_file_path} already exists. Skipping preprocessing."
-        )
-        return
-
     # Get TMPDIR from environment
     temp_data_dir = config.dataset.tmp_data_directory
     if temp_data_dir == "":
@@ -390,6 +389,17 @@ def process_files_sequentially(config: MainConfig) -> None:
     logger.info(f"Using TMPDIR: {temp_data_dir}")
 
     temp_topology_dir = os.path.join(temp_data_dir, topology)
+    if os.path.exists(preprocessed_tar_file_path):
+        raw_dir = os.path.join(temp_topology_dir, config.dataset.data_samples_foldername)
+        if not skipped_files_changed(preprocessed_tar_file_path, raw_dir):
+            logger.info(
+                f"Preprocessed tar file {preprocessed_tar_file_path} already exists. Skipping preprocessing."
+            )
+            return
+        logger.warning(
+            "Raw files left out of %s have changed. Reprocessing.", preprocessed_tar_file_path
+        )
+
     # Check if the temp_data_dir exists, else raise an error
     if not os.path.exists(temp_topology_dir):
         logger.error(f"Temporary data directory {temp_topology_dir} does not exist.")
@@ -419,6 +429,7 @@ def process_files_sequentially(config: MainConfig) -> None:
     )
     logger.info(f"Preprocessed data will be stored in: {temp_preprocessed_data_dir}")
 
+    skipped: dict[str, list[str]] = {"invalid": [], "read_error": []}
     for file in tqdm(files, desc="Processing files", disable=not sys.stdout.isatty()):
         input_file_path = os.path.join(topology_files_dir, file)
 
@@ -433,7 +444,11 @@ def process_files_sequentially(config: MainConfig) -> None:
             logger.debug(f"Skipping already processed file: {output_file_path}")
             continue
 
-        process_file(input_file_path, output_file_path, config)
+        outcome = process_file(input_file_path, output_file_path, config)
+        if outcome in skipped:
+            skipped[outcome].append(input_file_path)
+
+    require_readable(skipped["read_error"])
 
     logger.info(
         "All files processed. Preprocessed data stored at: %s",
@@ -469,6 +484,7 @@ def process_files_sequentially(config: MainConfig) -> None:
         logger.debug("Collected paths for tar archive: %s", content_paths)
 
     create_tar_archive(content_paths, preprocessed_tar_file_path)
+    record_skipped_files(preprocessed_tar_file_path, skipped["invalid"])
     logger.info("Tar archive created at: %s", preprocessed_tar_file_path)
 
 

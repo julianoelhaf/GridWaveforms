@@ -41,11 +41,13 @@ from gridwaveforms.preprocessing_sim_data_multigrid import (
     GENERIC_LINE_CHANNELS,
     split_line_columns,
 )
+from gridwaveforms.schemas.enums import EventFamily
 from gridwaveforms.utils.logging import get_logger
 from gridwaveforms.create_windows import extract_windows_from_dataframe
 from gridwaveforms.windows_helper import (
     build_feature_groups,
     combine_windows_and_labels,
+    create_episode_labels,
     generate_paths,
     get_preprocessed_data,
     get_window_file_paths,
@@ -186,11 +188,27 @@ def extract_result_line_windows(
     result_id: int,
     labels_row: pd.Series,
     config: MainConfig,
+    skipped: Optional[List[str]] = None,
 ) -> Tuple[List[np.ndarray], List[pd.DataFrame]]:
-    """Window every line of one simulation result; return per-line (X, y) with identity columns."""
+    """
+    Window every line of one simulation result; return per-line (X, y) with identity columns.
+
+    A busbar fault (``MainBus<n>``) lies on no line, so every line is labelled fault-free.
+    Any other fault target that is not a line of this recording raises ``ValueError``,
+    because the fault would silently disappear. Lines that fail are appended to
+    ``skipped`` as ``"<result_id>:<line_id>"``.
+    """
     by_line = split_line_columns(result_df)
     graph_id, grid_graph = _graph_id(labels_row, config)
     target_line = _target_line_id(labels_row)
+    on_busbar = str(labels_row.get("events/event_target")).strip().startswith("MainBus")
+    if target_line not in by_line and not on_busbar:
+        event = create_episode_labels(label_row=labels_row, sample_id=result_id, config=config)
+        if event.event_family == EventFamily.FAULT:
+            raise ValueError(
+                f"Fault target {labels_row.get('events/event_target')!r} of result_id={result_id} "
+                f"matches none of the recorded lines {sorted(by_line)}."
+            )
 
     xs: List[np.ndarray] = []
     ys: List[pd.DataFrame] = []
@@ -212,11 +230,13 @@ def extract_result_line_windows(
                 sample_id=episode_id,
                 config=config,
             )
-        except Exception:
+        except (KeyError, ValueError):
             logger.exception(
                 "Windowing failed for result_id=%s line_id=%s (is_target=%s); skipping.",
                 result_id, line_id, is_target,
             )
+            if skipped is not None:
+                skipped.append(f"{result_id}:{line_id}")
             continue
         if x_i.size == 0 or y_i.empty:
             continue
@@ -258,7 +278,8 @@ def create_line_windows(config: MainConfig) -> None:
 
     metadata_rows: List[dict] = []
     n_episodes = 0
-    n_lines_skipped_no_label = 0
+    skipped_results: List[int] = []
+    skipped_lines: List[str] = []
 
     for batch_id, (batch_dfs, batch_result_ids) in enumerate(
         get_preprocessed_data(config, config.batch_size)
@@ -268,16 +289,24 @@ def create_line_windows(config: MainConfig) -> None:
 
         for result_df, result_id in zip(batch_dfs, batch_result_ids):
             if result_df is None or result_df.empty:
+                skipped_results.append(int(result_id))
                 continue
             if result_id not in labels.index:
-                n_lines_skipped_no_label += 1
+                skipped_results.append(int(result_id))
                 logger.warning("No label row for result_id=%s; skipping.", result_id)
                 continue
             labels_row = labels.loc[result_id]
             if isinstance(labels_row, pd.DataFrame):
                 labels_row = labels_row.iloc[0]
 
-            xs, ys = extract_result_line_windows(result_df, result_id, labels_row, config)
+            try:
+                xs, ys = extract_result_line_windows(
+                    result_df, result_id, labels_row, config, skipped_lines
+                )
+            except (KeyError, ValueError):
+                logger.exception("Skipping result_id=%s.", result_id)
+                skipped_results.append(int(result_id))
+                continue
             batch_x.extend(xs)
             batch_y.extend(ys)
 
@@ -360,14 +389,16 @@ def create_line_windows(config: MainConfig) -> None:
             "view": "double_line",
             "line_episodes": n_episodes,
             "parent_episode_columns": ["graph_id", "result_id"],
+            "skipped_result_ids": skipped_results,
+            "skipped_lines": skipped_lines,
         },
     )
     write_manifest_atomic(manifest_path, manifest)
     mark_done_atomic(done_path)
 
     logger.info(
-        "Done: %d windows, %d line-episodes, F=%d. X=%s",
-        total_windows, n_episodes, F, X_path,
+        "Done: %d windows, %d line-episodes, F=%d; skipped %d results and %d lines. X=%s",
+        total_windows, n_episodes, F, len(skipped_results), len(skipped_lines), X_path,
     )
     try:
         report = generate_window_report(config)

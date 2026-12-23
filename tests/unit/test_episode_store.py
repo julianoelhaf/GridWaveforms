@@ -527,6 +527,13 @@ def test_episode_store_exists(tmp_path, store):
     cfg.dataset.raw_foldername = "T"
     assert episode_store_exists(cfg) is False
 
+    from gridwaveforms.windows.episode_store import episode_store_paths
+
+    (tmp_path / "nothing" / "T").mkdir(parents=True)
+    for path in episode_store_paths(cfg):
+        open(path, "wb").close()
+    assert episode_store_exists(cfg) is False  # no metadata: interrupted store
+
 
 # --------------------------------------------------------------------------- #
 # Guards added after review

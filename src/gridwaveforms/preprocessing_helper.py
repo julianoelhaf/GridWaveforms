@@ -1,11 +1,12 @@
 # file: gridwaveforms/preprocessing_helper.py
+import json
 import re
 import os
 import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Union
+from typing import Iterable, List, Union
 
 import pandas as pd
 
@@ -91,8 +92,8 @@ def validate_timestamp_column(df: pd.DataFrame, config: MainConfig) -> bool:
     - numeric + strictly increasing
     - sampling interval ~ 1 / sampling_frequency
     - start time ~ expected_start_time
-    - end time ~ duration
-    - sample count ~ (duration - expected_start_time) / dt + 1
+    - end time ~ expected_start_time + duration
+    - sample count ~ duration / dt + 1
     """
     if not isinstance(df.columns, pd.MultiIndex) or df.columns.nlevels != 2:
         logger.debug(
@@ -410,6 +411,57 @@ def atomic_to_pickle(df: pd.DataFrame, path: Union[str, os.PathLike]) -> None:
             os.remove(tmp_path)
 
 
+def skipped_files_path(output_path: Union[str, os.PathLike]) -> Path:
+    """Where the raw files left out of ``output_path`` are listed."""
+    return Path(f"{output_path}.skipped.json")
+
+
+def require_readable(unreadable: Iterable[Union[str, os.PathLike]]) -> None:
+    """
+    Raise if raw files could not be read. Call this before the output is written.
+
+    An unreadable file is usually an interrupted copy, so the run fails and can be
+    repeated once the file is repaired; episodes already written are kept.
+    """
+    unreadable = [Path(p) for p in unreadable]
+    if unreadable:
+        raise RuntimeError(
+            f"{len(unreadable)} raw file(s) could not be read: "
+            f"{[p.name for p in unreadable[:10]]}. Repair or remove them and run again."
+        )
+
+
+def record_skipped_files(
+    output_path: Union[str, os.PathLike], invalid: Iterable[Union[str, os.PathLike]]
+) -> None:
+    """
+    List the raw files that failed validation, with their size, next to ``output_path``.
+
+    :func:`skipped_files_changed` compares the sizes later. Call this only once the
+    output is in place: until then the previous record still describes it.
+    """
+    record = skipped_files_path(output_path)
+    sizes = {Path(p).name: os.path.getsize(p) for p in invalid}
+    if not sizes:
+        record.unlink(missing_ok=True)
+        return
+    logger.warning("%d raw file(s) failed validation; listed in %s", len(sizes), record)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(sizes, indent=2), encoding="utf-8")
+
+
+def skipped_files_changed(
+    output_path: Union[str, os.PathLike], raw_dir: Union[str, os.PathLike]
+) -> bool:
+    """True if a raw file left out of ``output_path`` has changed size since then."""
+    record = skipped_files_path(output_path)
+    if not record.exists():
+        return False
+    sizes = json.loads(record.read_text(encoding="utf-8"))
+    paths = {Path(raw_dir) / name: size for name, size in sizes.items()}
+    return any(p.is_file() and p.stat().st_size != size for p, size in paths.items())
+
+
 def create_tar_archive(
     files: List[str],
     tar_path: str,
@@ -438,6 +490,8 @@ def create_tar_archive(
     OSError
         If writing the tar file fails. In this case, any partially-created
         archive is removed if possible.
+    ValueError
+        If an archive already at ``tar_path`` holds episodes the new one lacks.
     """
     if not files:
         logger.warning(
@@ -503,9 +557,23 @@ def create_tar_archive(
 
         # Integrity check: a full member read raises on a truncated archive.
         with tarfile.open(tmp_path) as verify:
-            n_pkl = sum(1 for m in verify.getmembers() if m.name.endswith(".pkl"))
+            new_episodes = {n for n in verify.getnames() if n.endswith(".pkl")}
+        n_pkl = len(new_episodes)
         if n_pkl == 0:
             raise OSError(f"validation found no .pkl members in {tmp_path}")
+
+        # Raw files may be only partly staged; never drop episodes that are already archived.
+        try:
+            with tarfile.open(tar_path) as old:
+                old_episodes = {n for n in old.getnames() if n.endswith(".pkl")}
+        except (FileNotFoundError, tarfile.TarError):
+            old_episodes = set()
+        lost = sorted(old_episodes - new_episodes)
+        if lost:
+            raise ValueError(
+                f"{tar_path} holds {len(lost)} episode(s) missing from this run, "
+                f"e.g. {lost[:5]}. Stage all raw files and run again, or delete the archive first."
+            )
 
         os.replace(tmp_path, tar_path)  # atomic
         logger.info("Tar archive created successfully at '%s' (%d pkl members)",

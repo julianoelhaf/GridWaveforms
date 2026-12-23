@@ -341,3 +341,10 @@ def test_process_files_sequentially_no_input_files_raises(tmp_path):
     _stage(tmp_path, {"notes.txt": "x"})
     with pytest.raises(FileNotFoundError, match=r"No input \.csv files"):
         cg.process_files_sequentially(make_cfg(tmp_path))
+
+
+def test_unreadable_file_stops_before_the_tar(tmp_path):
+    _stage(tmp_path, {"result1.csv": csv_text(), "result2.csv": ""})
+    with pytest.raises(RuntimeError, match="result2.csv"):
+        cg.process_files_sequentially(make_cfg(tmp_path))
+    assert not (tmp_path / "pre" / f"{RAW}_preprocessed.tar").exists()

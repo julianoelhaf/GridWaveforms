@@ -438,11 +438,14 @@ def test_fault_without_a_matching_line_is_skipped_and_recorded(tmp_path):
         _label_row(0),
         _label_row(1, **{"events/event_target": "Line 0-1"}),   # cannot be parsed
         _label_row(2, **{"events/event_target": "MainLn_7_8_0"}),  # not in the recording
+        _label_row(3, **{"events/event_target": "MainBus2"}),  # busbar fault: kept, no line is faulted
     ])
-    _write_results(cfg, [0, 1, 2])
+    _write_results(cfg, [0, 1, 2, 3])
     clwin.create_line_windows.__wrapped__(cfg)
     x_path, y_path = generate_paths(cfg)
-    assert set(pd.read_parquet(y_path)["result_id"]) == {0}
+    y = pd.read_parquet(y_path)
+    assert set(y["result_id"]) == {0, 3}
+    assert y.loc[y["result_id"] == 3, ["is_target_line", "y_fault_present"]].to_numpy().sum() == 0
     manifest = json.loads(Path(x_path + ".manifest.json").read_text())
     assert manifest["skipped_result_ids"] == [1, 2] and manifest["skipped_lines"] == []
 

@@ -193,14 +193,16 @@ def extract_result_line_windows(
     """
     Window every line of one simulation result; return per-line (X, y) with identity columns.
 
-    Raises ``ValueError`` for a fault whose target is not a line of this recording: its
-    lines would otherwise all be labelled fault-free. Lines that fail are appended to
+    A busbar fault (``MainBus<n>``) lies on no line, so every line is labelled fault-free.
+    Any other fault target that is not a line of this recording raises ``ValueError``,
+    because the fault would silently disappear. Lines that fail are appended to
     ``skipped`` as ``"<result_id>:<line_id>"``.
     """
     by_line = split_line_columns(result_df)
     graph_id, grid_graph = _graph_id(labels_row, config)
     target_line = _target_line_id(labels_row)
-    if target_line not in by_line:
+    on_busbar = str(labels_row.get("events/event_target")).strip().startswith("MainBus")
+    if target_line not in by_line and not on_busbar:
         event = create_episode_labels(label_row=labels_row, sample_id=result_id, config=config)
         if event.event_family == EventFamily.FAULT:
             raise ValueError(

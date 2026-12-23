@@ -550,23 +550,18 @@ def process_files_sequentially(config: MainConfig) -> None:
             # Full member read raises on a truncated/corrupt archive (hardened).
             with tarfile.open(preprocessed_tar_file_path) as tf:
                 pkl_members = [m for m in tf.getmembers() if m.name.endswith(".pkl")]
-            if pkl_members and _skipped_inputs_changed(config):
-                logger.warning(
-                    "Raw files left out of %s have changed. Reprocessing.",
-                    preprocessed_tar_file_path,
-                )
-            elif pkl_members:
+            if pkl_members and not _skipped_inputs_changed(config):
                 logger.info(
                     "Preprocessed tar %s already exists (valid, %d pkl files). Skipping.",
                     preprocessed_tar_file_path,
                     len(pkl_members),
                 )
                 return
-            else:
-                logger.warning(
-                    "Preprocessed tar %s exists but contains no pkl files. Reprocessing.",
-                    preprocessed_tar_file_path,
-                )
+            logger.warning(
+                "Preprocessed tar %s has no pkl files, or raw files left out of it have changed. "
+                "Reprocessing.",
+                preprocessed_tar_file_path,
+            )
         except Exception as exc:
             logger.warning(
                 "Tar %s failed integrity check (%s). Removing and reprocessing.",
@@ -642,16 +637,14 @@ def process_files_sequentially(config: MainConfig) -> None:
         n_files,
     )
 
+    require_readable(skipped["read_error"])
     if shard_mode:
         # The finalize run sees every file without an output again and records it.
-        require_readable(skipped["read_error"])
         logger.info(
             "[evemtbench] shard [%d:%d] complete; skipping tar/cleanup (finalize stage handles it).",
             shard_start, shard_start + len(files),
         )
         return
-
-    require_readable(skipped["read_error"])
 
     labels_path = preprocessed_root_dir / config.dataset.labels_filename
     content_paths: list[str] = []

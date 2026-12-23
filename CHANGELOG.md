@@ -1,5 +1,17 @@
 # Software changes
 
+## 0.3.0rc9
+
+* Fail preprocessing on unreadable raw files and list files that fail validation in `<output>.skipped.json`. A listed file is picked up once its size changes.
+* Keep an existing archive when a rebuild lacks episodes it already holds.
+* Skip and record line-view faults whose target line is missing from the recording instead of labelling them fault-free. Busbar faults are kept. A wrong sampling rate stops the export.
+* Read switching targets of the CIGRE and template grids from `events/event_target`. `y_switch_target_bus` was empty for these grids before. `create_windows` recomputes their existing window sets. Rebuild their episode stores with `create_episode_store`.
+* Give sub-millisecond window settings distinct file names, for example `S0p0025` instead of `S0p003`. Window sets with such settings must be created again. Millisecond settings keep their names.
+* Reject a window set on loading if its recorded window length, step, period of interest or sampling frequency differs from the configuration.
+* Resume a finished window set regardless of the training target, and raise an error for a missing dataset directory.
+* Prevent an interrupted episode store rebuild from being opened, and let parallel builds of one store take turns.
+* Accept raw 90 kV recordings from -0.1 s to 1.0 s.
+
 ## 0.3.0rc8
 
 * Bundle the optional PROTECT-90 v1 reference split for 9,022 episodes.

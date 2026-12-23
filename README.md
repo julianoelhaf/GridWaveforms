@@ -69,7 +69,7 @@ The quickstart selects a current-only view at one relay. Comparing it with the f
 
 ### Optional PROTECT-90 reference split
 
-This API requires GridWaveforms 0.3.0rc8. From the root of this source tree,
+This API requires GridWaveforms 0.3.0rc8 or later. From the root of this source tree,
 install with `python -m pip install ".[contract]"` in a fresh Python 3.12
 environment. The split is independent of the window contract version.
 
